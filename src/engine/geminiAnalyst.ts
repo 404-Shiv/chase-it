@@ -109,3 +109,63 @@ export async function assessGradeWithGemini(
     }
   }
 }
+
+export interface GeminiFormUpdate {
+  /** Player ID -> adjustment delta (-18 to +18) for current format form */
+  deltas: Record<string, number>
+  /** Player ID -> crisp 1-line reason */
+  notes: Record<string, string>
+  summary: string
+}
+
+/**
+ * Asks Gemini to re-evaluate real CURRENT FORM for the selected format
+ * (e.g. accurately keeping Rohit Sharma average in IPL while elite in ODI,
+ * and surfacing true hot-form players like Sai Sudharsan, Abhishek, Kohli, Rabada, Bumrah).
+ */
+export async function fetchCurrentFormAdjustmentsWithGemini(
+  apiKey: string,
+  format: GameConfig['format'],
+  candidates: Array<{ id: string; name: string; role: string; country: string; avg: number; sr: number; wkts: number; econ: number; matches: number }>,
+): Promise<GeminiFormUpdate> {
+  const listText = candidates
+    .slice(0, 45)
+    .map((c) => `${c.id}|${c.name}|${c.role}|${c.country}|M:${c.matches}|Avg:${c.avg}|SR:${c.sr}|W:${c.wkts}|Econ:${c.econ}`)
+    .join('\n')
+
+  const prompt = [
+    `You are an unbiased cricket analyst evaluating TRUE CURRENT FORM (2025–2026) specifically for format: ${format}.`,
+    'Be honest — do NOT overrate veterans in formats where they are average (for example, Rohit Sharma has an average ~29.7 career IPL record even though he is elite in ODIs). Reward current-form strike rate, average, economy, and wicket-taking efficiency.',
+    'Players (id|name|role|country|M|Avg|SR|W|Econ):',
+    listText,
+    'Respond ONLY with strict JSON (no markdown fences):',
+    '{"summary":"1-2 sentences on who leads current form in this format","deltas":{"id": number_between_-16_and_14},"notes":{"id":"short 6-word form tag"}}',
+  ].join('\n')
+
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey.trim())}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.35, maxOutputTokens: 900 },
+      }),
+    },
+  )
+
+  if (!res.ok) {
+    const errText = await res.text()
+    throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 180)}`)
+  }
+
+  const data = await res.json()
+  const text: string = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? ''
+  const cleaned = text.replace(/```json|```/g, '').trim()
+  const parsed = JSON.parse(cleaned)
+  return {
+    summary: String(parsed.summary ?? `Gemini refreshed ${format} current form ratings.`),
+    deltas: parsed.deltas && typeof parsed.deltas === 'object' ? parsed.deltas : {},
+    notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {},
+  }
+}

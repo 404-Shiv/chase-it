@@ -1,27 +1,28 @@
 @import "tailwindcss";
 
 @theme {
-  /* === AUTHENTIC CRICKET STADIUM & BROADCAST PALETTE === */
-  --color-war: #05130c;           /* Deep floodlit night outfield */
-  --color-war-card: #0b2016;      /* Pavilion broadcast card */
-  --color-war-elevated: #112d1f;  /* Raised scoreboard strip */
-  --color-war-border: #24573e;    /* Crisp white-tinted turf crease border */
+  /* === BRAND-NEW ROYAL CRICKET BROADCAST PALETTE === */
+  /* Deep Midnight Stadium Navy + Championship Gold + DRS Sky + Match-Ball Crimson */
+  --color-war: #0a1628;           /* Midnight Stadium Navy */
+  --color-war-card: #10223c;      /* Royal Pavilion Slate */
+  --color-war-elevated: #173054;  /* Raised Broadcast Deck */
+  --color-war-border: #2a4d7c;    /* Floodlit Steel-Blue Crease Border */
 
-  --color-text-primary: #f7faf7;  /* Chalk ivory */
-  --color-text-muted: #a2bfb0;    /* Soft outfield sage */
+  --color-text-primary: #f8fafc;  /* Crisp Chalk White */
+  --color-text-muted: #9cb2cf;    /* Cool Stadium Mist */
 
-  --color-turf: #22c55e;          /* Fresh mowed pitch emerald */
-  --color-turf-bright: #4ade80;   /* Floodlit grass highlight */
-  --color-turf-soft: #0f3822;     /* Deep wicket-square green */
+  --color-turf: #14b8a6;          /* Broadcast Pitch Teal-Emerald */
+  --color-turf-bright: #2dd4bf;   /* Bright Mint Highlight */
+  --color-turf-soft: #0e3a42;     /* Deep Outfield Teal */
 
-  --color-gold: #f5b935;          /* Scoreboard LED amber / wooden willow */
-  --color-gold-bright: #ffd366;   /* Trophy floodlight glow */
+  --color-gold: #fbbf24;          /* Championship Marigold Gold */
+  --color-gold-bright: #fde047;   /* Trophy Floodlight Yellow */
 
-  --color-cherry: #e03131;        /* Stitched leather match ball red */
-  --color-cherry-soft: #3b1313;   /* Deep leather crimson */
+  --color-cherry: #ef4444;        /* Leather Match Ball Crimson */
+  --color-cherry-soft: #3f1822;   /* Deep Leather Maroon */
 
-  --color-cyan: #38bdf8;          /* Night floodlight sky / DRS blue */
-  --color-cyan-soft: #0c2c3d;     /* Deep DRS slate */
+  --color-cyan: #38bdf8;          /* Electric DRS Sky Blue */
+  --color-cyan-soft: #0e2f4f;     /* Deep DRS Navy */
 
   /* === BROADCAST TYPOGRAPHY === */
   --font-display: "Barlow Condensed", "Chakra Petch", system-ui, sans-serif;
@@ -37,15 +38,15 @@ body {
   scroll-behavior: smooth;
   overflow-x: hidden;
   -webkit-tap-highlight-color: transparent;
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='14' cy='14' r='11' fill='%23d62828' stroke='%23ffffff' stroke-width='1.5'/><path d='M7 8 Q14 14 7 20' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-dasharray='2 1.8'/><path d='M21 8 Q14 14 21 20' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-dasharray='2 1.8'/><circle cx='10.5' cy='9.5' r='2.2' fill='%23ff9b96' opacity='0.55'/></svg>") 14 14, auto;
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='14' cy='14' r='11' fill='%23ef4444' stroke='%23ffffff' stroke-width='1.5'/><path d='M7 8 Q14 14 7 20' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-dasharray='2 1.8'/><path d='M21 8 Q14 14 21 20' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-dasharray='2 1.8'/><circle cx='10.5' cy='9.5' r='2.2' fill='%23fca5a5' opacity='0.6'/></svg>") 14 14, auto;
 }
 
-/* Amber floodlight ball pointer for interactive controls */
+/* Championship gold ball pointer for interactive elements */
 button:not(:disabled),
 a,
 select,
 [draggable="true"] {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='14' cy='14' r='11' fill='%23f5b935' stroke='%2305130c' stroke-width='1.6'/><path d='M7 8 Q14 14 7 20' fill='none' stroke='%2305130c' stroke-width='1.6' stroke-dasharray='2 1.8'/><path d='M21 8 Q14 14 21 20' fill='none' stroke='%2305130c' stroke-width='1.6' stroke-dasharray='2 1.8'/></svg>") 14 14, pointer;
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='14' cy='14' r='11' fill='%23fbbf24' stroke='%230a1628' stroke-width='1.6'/><path d='M7 8 Q14 14 7 20' fill='none' stroke='%230a1628' stroke-width='1.6' stroke-dasharray='2 1.8'/><path d='M21 8 Q14 14 21 20' fill='none' stroke='%230a1628' stroke-width='1.6' stroke-dasharray='2 1.8'/></svg>") 14 14, pointer;
   touch-action: manipulation;
 }
 
@@ -55,78 +56,43 @@ textarea {
   touch-action: manipulation;
 }
 
-/* === LIVE CRICKET STADIUM OUTFIELD + MOWED TURF STRIPES === */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -2;
-  background-image:
-    repeating-linear-gradient(
-      90deg,
-      rgba(34, 197, 94, 0.055) 0px,
-      rgba(34, 197, 94, 0.055) 56px,
-      rgba(5, 19, 12, 0.05) 56px,
-      rgba(5, 19, 12, 0.05) 112px
-    ),
-    url("/images/stadium.jpg");
-  background-size: auto, cover;
-  background-position: center, center;
-  background-repeat: repeat, no-repeat;
-  opacity: 0.42;
-  pointer-events: none;
-}
-
-/* Stadium floodlight glow + subtle white 30-yard oval boundary ring */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background:
-    radial-gradient(ellipse 68% 42% at 50% -6%, rgba(255, 211, 102, 0.16), transparent 62%),
-    radial-gradient(ellipse 85% 55% at 50% 108%, rgba(34, 197, 94, 0.19), transparent 60%),
-    radial-gradient(circle at 50% 48%, transparent 48%, rgba(247, 250, 247, 0.03) 48.3%, rgba(247, 250, 247, 0.03) 48.6%, transparent 49%),
-    linear-gradient(180deg, rgba(5, 19, 12, 0.78) 0%, rgba(5, 19, 12, 0.68) 45%, rgba(5, 19, 12, 0.9) 100%);
-  pointer-events: none;
-}
-
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.025em;
 }
 
-/* === BROADCAST SCOREBOARD CARD (Replaces old sci-fi clipped panel!) === */
+/* === ROYAL PAVILION SCOREBOARD CARD (Transparent enough to enjoy live 2D match!) === */
 .war-panel {
   position: relative;
   background:
-    linear-gradient(180deg, rgba(17, 45, 31, 0.92) 0%, rgba(9, 28, 19, 0.92) 100%);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(247, 250, 247, 0.12);
-  border-top: 2px solid rgba(34, 197, 94, 0.68);
+    linear-gradient(155deg, rgba(20, 44, 78, 0.84) 0%, rgba(11, 25, 45, 0.88) 100%);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(148, 169, 196, 0.22);
+  border-top: 2px solid rgba(251, 191, 36, 0.72);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 12px 32px rgba(0, 0, 0, 0.34);
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 12px 34px rgba(2, 8, 23, 0.42);
 }
 
-/* Authentic rounded stadium broadcast card corners (no harsh diagonal cuts) */
+/* Crisp stadium broadcast corners */
 .chamfer {
-  border-radius: 16px;
+  border-radius: 18px;
 }
 
 .chamfer-sm {
   border-radius: 10px;
 }
 
-/* Optional pitch-crease & stitched leather divider helpers */
+/* Stitched white leather seam divider */
 .cricket-seam-top {
-  border-top: 2px dashed rgba(247, 250, 247, 0.2);
+  border-top: 2px dashed rgba(248, 250, 252, 0.22);
 }
 
+/* Royal Navy → Gold → Crimson boundary rope strip */
 .cricket-rope-bar {
   height: 3px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #22c55e 0%, #f5b935 50%, #e03131 100%);
+  background: linear-gradient(90deg, #38bdf8 0%, #fbbf24 50%, #ef4444 100%);
 }
 
 :focus-visible {
@@ -142,21 +108,17 @@ body::after {
   background: transparent;
 }
 .thin-scroll::-webkit-scrollbar-thumb {
-  background: rgba(34, 197, 94, 0.4);
+  background: rgba(251, 191, 36, 0.45);
   border-radius: 999px;
 }
 
 /* Mobile-first polish */
 @media (max-width: 767px) {
-  body::before {
-    background-attachment: scroll;
-    opacity: 0.34;
-  }
   .war-panel {
-    backdrop-filter: blur(6px);
+    backdrop-filter: blur(5px);
   }
   button:not(.p-0\.5):not(.p-1) {
-    min-height: 36px;
+    min-height: 38px;
   }
 }
 

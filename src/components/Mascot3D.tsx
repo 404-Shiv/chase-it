@@ -16,6 +16,139 @@ interface Mascot3DProps {
   compact?: boolean
 }
 
+/** Creates a crisp cartoon stitched red cricket ball texture */
+function createBallTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 256
+  c.height = 128
+  const ctx = c.getContext('2d')!
+  const grad = ctx.createLinearGradient(0, 0, 0, 128)
+  grad.addColorStop(0, '#ef4444')
+  grad.addColorStop(0.5, '#cc1f1f')
+  grad.addColorStop(1, '#8c1111')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, 256, 128)
+
+  // Stitched white equator seam
+  ctx.strokeStyle = '#ffffff'
+  ctx.lineWidth = 4
+  ctx.beginPath()
+  ctx.moveTo(0, 64)
+  ctx.lineTo(256, 64)
+  ctx.stroke()
+
+  ctx.setLineDash([7, 5])
+  ctx.lineWidth = 3
+  for (const sy of [54, 74]) {
+    ctx.beginPath()
+    ctx.moveTo(0, sy)
+    ctx.lineTo(256, sy)
+    ctx.stroke()
+  }
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
+/** Creates the vibrant bat-and-ball jersey chest emblem matching the mascot reference */
+function createJerseyFrontTexture(primary: string, accent: string): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 256
+  c.height = 256
+  const ctx = c.getContext('2d')!
+  ctx.fillStyle = primary
+  ctx.fillRect(0, 0, 256, 256)
+
+  // Subtle side accent stripes
+  ctx.fillStyle = accent
+  ctx.fillRect(0, 0, 28, 256)
+  ctx.fillRect(228, 0, 28, 256)
+
+  // Speed swooshes
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)'
+  ctx.lineWidth = 5
+  ctx.beginPath()
+  ctx.arc(128, 122, 52, Math.PI * 0.9, Math.PI * 1.45)
+  ctx.stroke()
+
+  // Center Bat emblem
+  ctx.save()
+  ctx.translate(126, 126)
+  ctx.rotate(0.65)
+  ctx.fillStyle = '#0f172a'
+  ctx.fillRect(-5, -52, 10, 26)
+  ctx.fillStyle = '#f6c88a'
+  ctx.strokeStyle = '#1e293b'
+  ctx.lineWidth = 4
+  ctx.beginPath()
+  ctx.roundRect(-12, -26, 24, 62, 4)
+  ctx.fill()
+  ctx.stroke()
+  ctx.restore()
+
+  // Red cricket ball emblem beside bat
+  ctx.fillStyle = '#dc2626'
+  ctx.strokeStyle = '#1e293b'
+  ctx.lineWidth = 3.5
+  ctx.beginPath()
+  ctx.arc(150, 146, 16, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  ctx.strokeStyle = '#ffffff'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(138, 140)
+  ctx.lineTo(162, 152)
+  ctx.stroke()
+
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
+/** Creates the colorful chevron bat sticker from the reference cricketer */
+function createBatStickerTexture(accent: string): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 128
+  c.height = 256
+  const ctx = c.getContext('2d')!
+  ctx.fillStyle = '#f1c789'
+  ctx.fillRect(0, 0, 128, 256)
+  // Soft wood grain shading
+  ctx.fillStyle = 'rgba(138,85,30,0.16)'
+  ctx.fillRect(62, 0, 4, 256)
+  ctx.fillRect(20, 0, 2, 256)
+  ctx.fillRect(102, 0, 2, 256)
+
+  // Bottom chevron rainbow/team sticker
+  const stripes = ['#dc2626', accent, '#0ea5e9', '#1e3a5f']
+  stripes.forEach((col, i) => {
+    const y = 166 + i * 20
+    ctx.fillStyle = col
+    ctx.beginPath()
+    ctx.moveTo(6, y + 18)
+    ctx.lineTo(64, y - 16)
+    ctx.lineTo(122, y + 18)
+    ctx.lineTo(122, y + 34)
+    ctx.lineTo(64, y)
+    ctx.lineTo(6, y + 34)
+    ctx.closePath()
+    ctx.fill()
+  })
+
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
+/** Subtle inverted-hull cartoon ink outline helper */
+function addOutline(mesh: THREE.Mesh, thickness = 1.07, color = 0x0b1220) {
+  const outlineMat = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide })
+  const outline = new THREE.Mesh(mesh.geometry, outlineMat)
+  outline.scale.setScalar(thickness)
+  mesh.add(outline)
+}
+
 export function Mascot3D({
   name,
   teamName,
@@ -26,7 +159,7 @@ export function Mascot3D({
   mood,
   winEmote = 'KUTHU_JUMP',
   loseEmote = 'KNEEL_HEAD_HIT',
-  height = 270,
+  height = 280,
   compact = false,
 }: Mascot3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
@@ -60,293 +193,338 @@ export function Mascot3D({
     container.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
-    const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 50)
-    camera.position.set(0, 1.9, 6.1)
-    camera.lookAt(0, 1.2, 0)
+    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 50)
+    camera.position.set(0, 1.85, 6.25)
+    camera.lookAt(0, 1.38, 0)
 
-    // Warm realistic stadium floodlight lighting
-    scene.add(new THREE.HemisphereLight(0xf8fafc, 0x0c1b15, 1.3))
-    const key = new THREE.DirectionalLight(0xffffff, 2.05)
-    key.position.set(3.2, 6.5, 4.8)
+    // Bright punchy cartoon broadcast lighting
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x1e3a5f, 1.45))
+    const key = new THREE.DirectionalLight(0xfffbeb, 1.85)
+    key.position.set(3.4, 6.0, 5.2)
     scene.add(key)
-    const rimL = new THREE.PointLight(new THREE.Color(primaryColor), 3.2, 14)
-    rimL.position.set(-3.0, 2.8, -2.5)
-    scene.add(rimL)
-    const rimR = new THREE.PointLight(new THREE.Color(accentColor), 2.2, 14)
-    rimR.position.set(3.0, 2.5, -2.0)
-    scene.add(rimR)
-    const moodSpot = new THREE.PointLight(0x19c37d, 0, 12)
-    moodSpot.position.set(0, 4.6, 2.0)
+    const fill = new THREE.DirectionalLight(0xbae6fd, 0.9)
+    fill.position.set(-4.0, 2.5, 3.0)
+    scene.add(fill)
+    const moodSpot = new THREE.PointLight(0xfbbf24, 0, 12)
+    moodSpot.position.set(0, 4.8, 2.2)
     scene.add(moodSpot)
 
-    // === MATERIALS (Human cricketer skin + team jersey + gear) ===
-    const skinTones = [0xc98f66, 0xb87a52, 0xd8a37c, 0xa86c48]
-    const skinColor = skinTones[archetype.length % skinTones.length]
-    const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.58, metalness: 0.02 })
-    const hairMat = new THREE.MeshStandardMaterial({ color: 0x1a1614, roughness: 0.72 })
-    const primaryMat = new THREE.MeshStandardMaterial({ color: primaryColor, roughness: 0.36, metalness: 0.08 })
-    const secondaryMat = new THREE.MeshStandardMaterial({ color: secondaryColor, roughness: 0.45, metalness: 0.06 })
-    const accentMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.3, metalness: 0.25 })
-    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.38 })
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.48 })
-    const turfMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.88 })
-    const pitchMat = new THREE.MeshStandardMaterial({ color: 0xd6b57c, roughness: 0.9 })
-    const willowMat = new THREE.MeshStandardMaterial({ color: 0xe3b97a, roughness: 0.52 })
-    const tearMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.9, roughness: 0.1 })
+    // Textures
+    const ballTex = createBallTexture()
+    const jerseyTex = createJerseyFrontTexture(primaryColor, accentColor)
+    const batTex = createBatStickerTexture(accentColor)
 
-    // === CRICKET PITCH STAGE + MINI STUMPS ===
+    // Vibrant cartoon materials
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf4b684, roughness: 0.45, metalness: 0.0 })
+    const helmetMat = new THREE.MeshStandardMaterial({ color: 0x1e3352, roughness: 0.28, metalness: 0.18 })
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.25, metalness: 0.72 })
+    const jerseyMat = new THREE.MeshStandardMaterial({ color: primaryColor, roughness: 0.42 })
+    const jerseyFrontMat = new THREE.MeshStandardMaterial({ map: jerseyTex, roughness: 0.42 })
+    const accentMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.35 })
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.32 })
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45 })
+    const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.25 })
+    const ballMat = new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.22, metalness: 0.08 })
+    const batBladeMat = new THREE.MeshStandardMaterial({ map: batTex, roughness: 0.4 })
+    const willowMat = new THREE.MeshStandardMaterial({ color: 0xebc284, roughness: 0.42 })
+    const turfMat = new THREE.MeshStandardMaterial({ color: 0x0f5138, roughness: 0.85 })
+    const pitchMat = new THREE.MeshStandardMaterial({ color: 0xd8b882, roughness: 0.9 })
+    const tearMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.85 })
+
+    // === MINI STADIUM CREASE STAGE ===
     const stage = new THREE.Group()
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.78, 1.98, 0.24, 32), darkMat)
-    base.position.y = -0.16
-    const turf = new THREE.Mesh(new THREE.CylinderGeometry(1.72, 1.72, 0.08, 32), turfMat)
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.72, 1.92, 0.22, 32), helmetMat)
+    base.position.y = -0.15
+    const turf = new THREE.Mesh(new THREE.CylinderGeometry(1.66, 1.66, 0.08, 32), turfMat)
     turf.position.y = -0.02
-    const pitch = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.09, 2.4), pitchMat)
-    pitch.position.set(0, -0.015, -0.1)
-    const crease = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.095, 0.055), whiteMat)
-    crease.position.set(0, -0.012, 0.72)
-    const glowRing = new THREE.Mesh(new THREE.TorusGeometry(1.76, 0.052, 10, 48), primaryMat)
+    const pitch = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.085, 2.2), pitchMat)
+    pitch.position.set(0, -0.015, -0.08)
+    const glowRing = new THREE.Mesh(new THREE.TorusGeometry(1.69, 0.055, 10, 48), accentMat)
     glowRing.rotation.x = Math.PI / 2
     glowRing.position.y = 0.02
 
-    const stumps = new THREE.Group()
-    stumps.position.set(0, 0.02, -0.96)
-    for (const sx of [-0.18, 0, 0.18]) {
-      const s = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 8), willowMat)
-      s.position.set(sx, 0.45, 0)
-      stumps.add(s)
-    }
-    const bails = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.04), accentMat)
-    bails.position.set(0, 0.92, 0)
-    stumps.add(bails)
-
     const puddle = new THREE.Mesh(
-      new THREE.CircleGeometry(1.0, 28),
+      new THREE.CircleGeometry(0.95, 28),
       new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0 }),
     )
     puddle.rotation.x = -Math.PI / 2
     puddle.position.y = 0.04
 
     const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.62, 24),
-      new THREE.MeshBasicMaterial({ color: 0x020617, transparent: true, opacity: 0.4 }),
+      new THREE.CircleGeometry(0.68, 24),
+      new THREE.MeshBasicMaterial({ color: 0x020617, transparent: true, opacity: 0.35 }),
     )
     shadow.rotation.x = -Math.PI / 2
-    shadow.position.y = 0.035
+    shadow.position.y = 0.032
 
-    stage.add(base, turf, pitch, crease, glowRing, stumps, puddle, shadow)
+    stage.add(base, turf, pitch, glowRing, puddle, shadow)
     scene.add(stage)
 
-    // === REAL HUMAN CRICKET PLAYER ROOT ===
+    // === CHIBI CARTOON CRICKETER ROOT (Matches uploaded mascot!) ===
     const root = new THREE.Group()
     scene.add(root)
 
-    // Articulated human legs wearing team trousers + white batting pads + cleats
-    const makeLeg = (x: number) => {
+    // Wide athletic stance legs with white trousers + BIG chunky ribbed batting pads + sporty cleats
+    const makeLeg = (side: -1 | 1) => {
       const p = new THREE.Group()
-      p.position.set(x, 0.96, 0)
-      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.135, 0.28, 6, 12), secondaryMat)
-      thigh.position.y = -0.22
-      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.125, 10, 10), whiteMat)
-      knee.position.set(0, -0.44, 0.06)
-      const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.3, 6, 10), secondaryMat)
-      shin.position.y = -0.62
-      // White cricket batting pad on shin
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.44, 0.16), whiteMat)
-      pad.position.set(0, -0.58, 0.09)
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 0.18), accentMat)
-      strap.position.set(0, -0.49, 0.09)
-      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.11, 0.38), whiteMat)
-      shoe.position.set(0, -0.88, 0.09)
-      const cleatAccent = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.045, 0.34), primaryMat)
-      cleatAccent.position.set(0, -0.92, 0.09)
-      p.add(thigh, knee, shin, pad, strap, shoe, cleatAccent)
+      p.position.set(side * 0.29, 0.94, 0)
+      p.rotation.z = side * 0.14 // classic confident wide stance
+
+      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.22, 6, 12), whiteMat)
+      thigh.position.y = -0.18
+      addOutline(thigh, 1.07)
+
+      const sideStripe = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.34, 0.18), jerseyMat)
+      sideStripe.position.set(side * 0.15, -0.18, 0)
+
+      // Chunky white batting pad with 3 vertical cane rolls & knee roll
+      const padBase = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.56, 0.2), whiteMat)
+      padBase.position.set(0, -0.54, 0.08)
+      addOutline(padBase, 1.06)
+      for (const rx of [-0.095, 0, 0.095]) {
+        const rib = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.34, 4, 8), whiteMat)
+        rib.position.set(rx, -0.62, 0.185)
+        p.add(rib)
+      }
+      const kneeRoll = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.11, 0.23), whiteMat)
+      kneeRoll.position.set(0, -0.34, 0.095)
+      addOutline(kneeRoll, 1.05)
+
+      // Dark buckle straps behind pad
+      for (const sy of [-0.46, -0.64]) {
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.045, 0.21), darkMat)
+        strap.position.set(0, sy, 0.04)
+        p.add(strap)
+      }
+
+      // Sporty white + team-accent spiked cricket cleat
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.42), whiteMat)
+      shoe.position.set(0, -0.87, 0.1)
+      addOutline(shoe, 1.06)
+      const shoeStripe = new THREE.Mesh(new THREE.BoxGeometry(0.295, 0.055, 0.28), accentMat)
+      shoeStripe.position.set(0, -0.86, 0.12)
+      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.04, 0.43), darkMat)
+      sole.position.set(0, -0.94, 0.1)
+
+      p.add(thigh, sideStripe, padBase, kneeRoll, shoe, shoeStripe, sole)
       return p
     }
-    const leftLeg = makeLeg(-0.2)
-    const rightLeg = makeLeg(0.2)
+    const leftLeg = makeLeg(-1)
+    const rightLeg = makeLeg(1)
     root.add(leftLeg, rightLeg)
 
-    // Waist / Trousers top + Team Belt
-    const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.37, 0.28, 16), secondaryMat)
-    pelvis.position.set(0, 1.0, 0)
-    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.065, 16), accentMat)
-    belt.position.set(0, 1.12, 0)
-    root.add(pelvis, belt)
+    // Pelvis (white cricket trousers waist)
+    const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.24, 18), whiteMat)
+    pelvis.position.set(0, 0.98, 0)
+    addOutline(pelvis, 1.06)
+    root.add(pelvis)
 
-    // Athletic Human Torso wearing crisp team cricket jersey
+    // Compact athletic jersey torso with bat-and-ball chest crest & bright polo collar!
     const torsoGroup = new THREE.Group()
-    torsoGroup.position.set(0, 1.16, 0)
-    const jersey = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 0.8, 18), primaryMat)
-    jersey.position.y = 0.4
-    // Collar + V-neck placket
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 8, 16), secondaryMat)
-    collar.rotation.x = Math.PI / 2
-    collar.position.y = 0.8
-    const placket = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.05), accentMat)
-    placket.position.set(0, 0.66, 0.36)
-    // Chest stripe + sponsor-style geometric band + crest badge
-    const chestBand = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.14, 0.56), accentMat)
-    chestBand.position.set(0, 0.42, 0.08)
-    const crest = new THREE.Mesh(new THREE.CircleGeometry(0.095, 16), whiteMat)
-    crest.position.set(-0.18, 0.58, 0.385)
-    const crestDot = new THREE.Mesh(new THREE.CircleGeometry(0.065, 12), secondaryMat)
-    crestDot.position.set(-0.18, 0.58, 0.39)
-    // Side athletic panels
-    const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.34), secondaryMat)
-    sideL.position.set(-0.37, 0.4, 0)
-    const sideR = sideL.clone()
-    sideR.position.x = 0.37
+    torsoGroup.position.set(0, 1.08, 0)
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.66, 20), jerseyFrontMat)
+    torso.position.y = 0.33
+    torso.rotation.y = -Math.PI / 2 // face chest emblem straight forward!
+    addOutline(torso, 1.06)
 
-    // Neck (human skin)
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.2, 12), skinMat)
-    neck.position.set(0, 0.88, 0)
+    // Bright gold/accent folded polo collar
+    const collarL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.11, 0.16), accentMat)
+    collarL.position.set(-0.14, 0.64, 0.18)
+    collarL.rotation.z = -0.35
+    addOutline(collarL, 1.07)
+    const collarR = collarL.clone()
+    collarR.position.x = 0.14
+    collarR.rotation.z = 0.35
 
-    // Festive TN election marigold garland collar (visible on Win!)
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.16, 14), skinMat)
+    neck.position.set(0, 0.72, 0)
+
+    // Festive garland collar (visible on Win!)
     const garland = new THREE.Group()
-    garland.position.set(0, 0.72, 0.15)
-    const flowerMats = [
-      new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35 }),
-      new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.35 }),
-      new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.3 }),
+    garland.position.set(0, 0.6, 0.14)
+    const fMats = [
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b }),
+      new THREE.MeshStandardMaterial({ color: 0xef4444 }),
+      new THREE.MeshStandardMaterial({ color: 0xfde047 }),
     ]
-    for (let i = 0; i < 13; i++) {
-      const a = -Math.PI * 0.9 + (i / 12) * Math.PI * 0.8
-      const f = new THREE.Mesh(new THREE.DodecahedronGeometry(0.082, 0), flowerMats[i % 3])
-      f.position.set(Math.cos(a + Math.PI * 0.5) * 0.4, Math.sin(a + Math.PI * 0.5) * 0.42 - 0.16, 0.34)
+    for (let i = 0; i < 11; i++) {
+      const a = -Math.PI * 0.9 + (i / 10) * Math.PI * 0.8
+      const f = new THREE.Mesh(new THREE.DodecahedronGeometry(0.085, 0), fMats[i % 3])
+      f.position.set(Math.cos(a + Math.PI * 0.5) * 0.42, Math.sin(a + Math.PI * 0.5) * 0.36 - 0.16, 0.34)
       garland.add(f)
     }
     garland.visible = false
 
-    torsoGroup.add(jersey, collar, placket, chestBand, crest, crestDot, sideL, sideR, neck, garland)
+    torsoGroup.add(torso, collarL, collarR, neck, garland)
     root.add(torsoGroup)
 
-    // === REAL HUMAN HEAD + HAIR + TEAM CRICKET CAP ===
+    // === BIG EXPRESSIVE CARTOON HEAD + FULL BATTING HELMET & STEEL GRILLE ===
     const headGroup = new THREE.Group()
     headGroup.position.set(0, 1.24, 0)
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 22, 18), skinMat)
-    head.scale.set(0.95, 1.08, 1.0)
-    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.26), skinMat)
-    jaw.position.set(0, -0.18, 0.08)
-    // Ears
-    const earL = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), skinMat)
-    earL.position.set(-0.3, 0.0, 0)
-    const earR = earL.clone()
-    earR.position.x = 0.3
-    // Nose
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.11, 6), skinMat)
-    nose.position.set(0, -0.02, 0.32)
-    nose.rotation.x = Math.PI * 0.55
-    // Styled Hair + Team Cricket Cap
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.325, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat)
-    hair.position.set(0, 0.05, -0.02)
-    const capCrown = new THREE.Mesh(new THREE.SphereGeometry(0.335, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), primaryMat)
-    capCrown.position.set(0, 0.08, 0)
-    const capPeak = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.045, 0.28), secondaryMat)
-    capPeak.position.set(0, 0.12, 0.3)
-    capPeak.rotation.x = 0.12
-    const capButton = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), accentMat)
-    capButton.position.set(0, 0.42, 0)
 
-    // Eyes with specular catchlights + expressive brows + mouth
-    for (const side of [-1, 1]) {
-      const ew = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 12), whiteMat)
-      ew.position.set(side * 0.11, 0.03, 0.275)
-      const pu = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), darkMat)
-      pu.position.set(side * 0.11, 0.03, 0.318)
-      const gl = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 6), whiteMat)
-      gl.position.set(side * 0.1, 0.045, 0.342)
-      headGroup.add(ew, pu, gl)
+    // Big adorable head sphere
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.49, 28, 22), skinMat)
+    head.scale.set(1.02, 0.96, 0.98)
+    addOutline(head, 1.055)
+
+    // Cute ears
+    for (const s of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), skinMat)
+      ear.position.set(s * 0.48, -0.02, -0.02)
+      addOutline(ear, 1.08)
+      headGroup.add(ear)
     }
-    const browGeo = new THREE.BoxGeometry(0.11, 0.028, 0.035)
-    const browL = new THREE.Mesh(browGeo, hairMat)
-    browL.position.set(-0.115, 0.105, 0.305)
-    const browR = new THREE.Mesh(browGeo, hairMat)
-    browR.position.set(0.115, 0.105, 0.305)
 
-    // Subtle beard/mustache accent line + expressive mouth
-    const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.02, 8, 14, Math.PI), darkMat)
-    mouth.position.set(0, -0.14, 0.295)
-    mouth.rotation.z = Math.PI
+    // Full Navy Cartoon Batting Helmet Dome + Curved Brim + Side Guards
+    const helmetDome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.55, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      helmetMat,
+    )
+    helmetDome.position.set(0, 0.08, -0.02)
+    addOutline(helmetDome, 1.05)
 
-    headGroup.add(head, jaw, earL, earR, nose, hair, capCrown, capPeak, capButton, browL, browR, mouth)
+    // Helmet curved front peak / brim
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.59, 0.07, 22, 1, false, -0.95, 1.9), helmetMat)
+    brim.position.set(0, 0.18, 0.18)
+    brim.rotation.x = 0.22
+    addOutline(brim, 1.05)
+
+    // Side Ear Flaps & metallic hinge bolts
+    for (const s of [-1, 1]) {
+      const flap = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.3, 0.28), helmetMat)
+      flap.position.set(s * 0.52, -0.04, 0.04)
+      addOutline(flap, 1.06)
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.05, 12), steelMat)
+      bolt.rotation.z = Math.PI / 2
+      bolt.position.set(s * 0.57, 0.05, 0.08)
+      headGroup.add(flap, bolt)
+    }
+
+    // Curved Steel Protective Wire Grille / Faceguard (Signature look from reference image!)
+    const grilleGroup = new THREE.Group()
+    grilleGroup.position.set(0, -0.1, 0.12)
+    const barRadius = 0.017
+    for (const gy of [0.1, -0.02, -0.14, -0.24]) {
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.49, barRadius, 8, 24, Math.PI * 0.86), steelMat)
+      arc.position.y = gy
+      arc.rotation.x = Math.PI / 2
+      arc.rotation.z = Math.PI * 0.07
+      grilleGroup.add(arc)
+    }
+    for (const gx of [-0.26, -0.09, 0.09, 0.26]) {
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(barRadius * 0.9, barRadius * 0.9, 0.38, 8), steelMat)
+      strut.position.set(gx, -0.06, Math.sqrt(Math.max(0.02, 0.49 * 0.49 - gx * gx)) - 0.01)
+      strut.rotation.x = 0.16
+      grilleGroup.add(strut)
+    }
+
+    // BIG expressive cartoon eyes with bright sparkle highlights
+    for (const s of [-1, 1]) {
+      const ew = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 16), whiteMat)
+      ew.scale.set(0.88, 1.08, 0.65)
+      ew.position.set(s * 0.18, 0.02, 0.43)
+      addOutline(ew, 1.08)
+      const pu = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 12), darkMat)
+      pu.position.set(s * 0.18, 0.015, 0.49)
+      const shine = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), whiteMat)
+      shine.position.set(s * 0.16, 0.045, 0.54)
+      headGroup.add(ew, pu, shine)
+    }
+
+    // Thick cartoon eyebrows
+    const browGeo = new THREE.BoxGeometry(0.18, 0.042, 0.04)
+    const browL = new THREE.Mesh(browGeo, darkMat)
+    browL.position.set(-0.18, 0.165, 0.45)
+    const browR = new THREE.Mesh(browGeo, darkMat)
+    browR.position.set(0.18, 0.165, 0.45)
+
+    // Cute cartoon button nose
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 12), skinMat)
+    nose.position.set(0, -0.055, 0.49)
+
+    // Big joyful open grin (white teeth + red tongue!) — flips to sad frown on CRY
+    const smileGroup = new THREE.Group()
+    smileGroup.position.set(0, -0.2, 0.425)
+    const mouthBg = new THREE.Mesh(new THREE.CircleGeometry(0.16, 16, Math.PI, Math.PI), redMat)
+    const teeth = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.065, 0.02), whiteMat)
+    teeth.position.set(0, -0.028, 0.01)
+    smileGroup.add(mouthBg, teeth)
+
+    headGroup.add(head, helmetDome, brim, grilleGroup, browL, browR, nose, smileGroup)
     torsoGroup.add(headGroup)
 
-    // === HUMAN ARMS (short-sleeve jersey + skin forearm + batting glove) ===
+    // === CHUNKY CARTOON ARMS + BATTING GLOVES ===
     const makeArm = (side: -1 | 1) => {
       const p = new THREE.Group()
-      p.position.set(side * 0.5, 0.72, 0)
-      const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.18, 6, 10), primaryMat)
+      p.position.set(side * 0.46, 0.56, 0)
+      const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.125, 0.14, 6, 10), jerseyMat)
       sleeve.position.y = -0.1
-      const trim = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.118, 0.045, 10), accentMat)
+      addOutline(sleeve, 1.07)
+      const trim = new THREE.Mesh(new THREE.CylinderGeometry(0.132, 0.132, 0.055, 12), accentMat)
       trim.position.y = -0.2
-      const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.32, 6, 10), skinMat)
-      forearm.position.y = -0.4
-      const wristband = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.07, 10), secondaryMat)
-      wristband.position.y = -0.58
-      const glove = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 10), whiteMat)
-      glove.position.set(0, -0.66, 0.03)
+      const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.098, 0.24, 6, 10), skinMat)
+      forearm.position.y = -0.36
+      addOutline(forearm, 1.07)
+      const wristband = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.085, 12), helmetMat)
+      wristband.position.y = -0.5
+      // Big chunky white padded batting glove
+      const glove = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), whiteMat)
+      glove.scale.set(1.05, 1.05, 0.85)
+      glove.position.set(0, -0.62, 0.04)
+      addOutline(glove, 1.07)
       p.add(sleeve, trim, forearm, wristband, glove)
       return p
     }
-    const leftArm = makeArm(-1)
-    const rightArm = makeArm(1)
+    const leftArm = makeArm(-1) // Viewer's left = Character's RIGHT arm -> HOLDS OVERSIZED RED BALL!
+    const rightArm = makeArm(1) // Viewer's right = Character's LEFT arm -> HOLDS WILLOW BAT!
 
-    // Willow Cricket Bat in right hand
+    // === OVERSIZED SHINY RED STITCHED CRICKET BALL in raised hand (matching image!) ===
+    const ballProp = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 20), ballMat)
+    ballProp.position.set(-0.08, -0.66, 0.2)
+    addOutline(ballProp, 1.055)
+    leftArm.add(ballProp)
+
+    // === CHUNKY WILLOW CRICKET BAT with chevron sticker (matching image!) ===
     const batGroup = new THREE.Group()
-    batGroup.position.set(0.06, -0.66, 0.12)
-    batGroup.rotation.x = -0.55
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.36, 8), darkMat)
-    handle.position.y = 0.18
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.22, 8), accentMat)
-    grip.position.y = 0.14
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.72, 0.055), willowMat)
-    blade.position.y = 0.7
-    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.62, 0.075), willowMat)
-    spine.position.set(0, 0.68, -0.02)
-    batGroup.add(handle, grip, blade, spine)
+    batGroup.position.set(0.06, -0.62, 0.08)
+    batGroup.rotation.set(-0.22, 0, -0.28)
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.44, 12), redMat)
+    handle.position.y = 0.16
+    addOutline(handle, 1.08)
+    const gripTop = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.08, 12), helmetMat)
+    gripTop.position.y = -0.05
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.05, 0.12), [
+      willowMat,
+      willowMat,
+      willowMat,
+      willowMat,
+      batBladeMat,
+      willowMat,
+    ])
+    blade.position.y = 0.88
+    addOutline(blade, 1.06)
+    batGroup.add(handle, gripTop, blade)
     rightArm.add(batGroup)
-
-    // Waving Team Flag in left hand (for Victory!)
-    const flagGroup = new THREE.Group()
-    flagGroup.position.set(-0.06, -0.62, 0.1)
-    flagGroup.rotation.x = -0.35
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 1.45, 8), whiteMat)
-    pole.position.y = 0.68
-    const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 0.025), primaryMat)
-    cloth.position.set(-0.34, 1.15, 0)
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.12, 0.03), accentMat)
-    stripe.position.set(-0.34, 1.15, 0)
-    flagGroup.add(pole, cloth, stripe)
-    flagGroup.visible = false
-    leftArm.add(flagGroup)
 
     torsoGroup.add(leftArm, rightArm)
 
-    // Floating trophy beside winning player
-    const trophy = new THREE.Group()
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.1, 0.34, 14), accentMat)
-    cup.position.y = 0.28
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 0.22, 10), accentMat)
-    stem.position.y = 0.06
-    trophy.add(cup, stem)
-    trophy.position.set(-1.18, 1.75, 0.28)
-    trophy.visible = false
-    root.add(trophy)
-
     // Confetti & tears
-    const confColors = [0xf59e0b, 0x19c37d, 0x38bdf8, 0xffffff, 0xec4899]
-    const confetti = Array.from({ length: 30 }, (_, i) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.03), new THREE.MeshBasicMaterial({ color: confColors[i % confColors.length] }))
+    const confColors = [0xfbbf24, 0x38bdf8, 0xef4444, 0xffffff, 0x14b8a6]
+    const confetti = Array.from({ length: 28 }, (_, i) => {
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(0.09, 0.09, 0.03),
+        new THREE.MeshBasicMaterial({ color: confColors[i % confColors.length] }),
+      )
       m.visible = false
       scene.add(m)
-      return { mesh: m, angle: (i / 30) * Math.PI * 2, speed: 0.7 + (i % 5) * 0.18, radius: 0.8 + (i % 4) * 0.32, offset: (i * 0.33) % 1 }
+      return { mesh: m, angle: (i / 28) * Math.PI * 2, speed: 0.7 + (i % 5) * 0.18, radius: 0.9 + (i % 4) * 0.3, offset: (i * 0.33) % 1 }
     })
-    const tears = Array.from({ length: 18 }, (_, i) => {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), tearMat)
-      m.scale.set(0.75, 1.5, 0.75)
+    const tears = Array.from({ length: 16 }, (_, i) => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), tearMat)
+      m.scale.set(0.8, 1.45, 0.8)
       m.visible = false
       scene.add(m)
-      return { mesh: m, side: i % 2 === 0 ? -1 : 1, phase: i / 18 }
+      return { mesh: m, side: i % 2 === 0 ? -1 : 1, phase: i / 16 }
     })
 
     // Drag to rotate horizontally
@@ -383,217 +561,145 @@ export function Mascot3D({
 
       root.rotation.set(0, userYaw, 0)
       root.position.set(0, 0, 0)
-      batGroup.position.set(0.06, -0.66, 0.12)
-      batGroup.rotation.set(-0.55, 0, 0)
+      batGroup.position.set(0.06, -0.62, 0.08)
+      batGroup.rotation.set(-0.22, 0, -0.28)
+      ballProp.rotation.y = t * 1.4
 
       if (m === 'DANCE') {
         const we = winEmoteRef.current
-        const beat = t * 9.8
+        const beat = t * 9.5
 
         if (we === 'SPIN_HERO') {
-          root.position.y = Math.abs(Math.sin(beat * 0.7)) * 0.44
-          root.rotation.y = userYaw + t * 3.4
-          torsoGroup.rotation.set(-0.06, 0, Math.sin(beat) * 0.1)
-          headGroup.rotation.set(-0.08, 0, 0)
-          leftArm.rotation.set(-0.2, 0, -2.5)
-          rightArm.rotation.set(-0.2, 0, 2.5)
-          leftLeg.rotation.x = Math.sin(beat) * 0.35
-          rightLeg.rotation.x = -Math.sin(beat) * 0.35
-        } else if (we === 'BAT_SALUTE') {
-          root.position.y = Math.abs(Math.sin(beat * 0.5)) * 0.18
-          root.rotation.y = userYaw + Math.sin(t * 2.2) * 0.35
-          torsoGroup.rotation.set(-0.05, Math.sin(t * 2.2) * 0.22, 0)
-          headGroup.rotation.set(-0.1, Math.sin(t * 2.2) * 0.18, 0)
-          rightArm.rotation.set(-2.3 + Math.sin(t * 5) * 0.22, 0, 0.6)
-          leftArm.rotation.set(-0.4 + Math.sin(beat) * 0.18, 0, -1.45)
+          root.position.y = Math.abs(Math.sin(beat * 0.7)) * 0.42
+          root.rotation.y = userYaw + t * 3.2
+          leftArm.rotation.set(-0.5, 0, -2.4)
+          rightArm.rotation.set(-0.5, 0, 2.4)
+          leftLeg.rotation.x = Math.sin(beat) * 0.32
+          rightLeg.rotation.x = -Math.sin(beat) * 0.32
+        } else if (we === 'BAT_SALUTE' || we === 'TROPHY_LIFT') {
+          root.position.y = Math.abs(Math.sin(beat * 0.5)) * 0.22
+          root.rotation.y = userYaw + Math.sin(t * 2.4) * 0.32
+          leftArm.rotation.set(-2.3 + Math.sin(beat) * 0.28, 0, -0.65)
+          rightArm.rotation.set(-2.35 + Math.cos(beat) * 0.22, 0, 0.45)
           leftLeg.rotation.x = 0
           rightLeg.rotation.x = 0
-        } else if (we === 'ROAR_STOMP') {
-          const stomp = Math.abs(Math.sin(beat * 0.75))
-          root.position.y = stomp * 0.3
-          root.rotation.y = userYaw + Math.sin(beat * 0.35) * 0.25
-          torsoGroup.rotation.set(-0.12 + stomp * 0.18, 0, Math.sin(beat * 0.5) * 0.14)
-          headGroup.rotation.set(-0.22, 0, Math.sin(beat) * 0.16)
-          leftArm.rotation.set(-1.3, 0, -1.85 + stomp * 0.42)
-          rightArm.rotation.set(-1.3, 0, 1.85 - stomp * 0.42)
-          leftLeg.rotation.x = Math.sin(beat * 0.75) * 0.7
-          rightLeg.rotation.x = -Math.sin(beat * 0.75) * 0.7
         } else if (we === 'WINDMILL_ARM') {
-          root.position.y = Math.abs(Math.sin(beat * 0.8)) * 0.28
-          root.position.x = Math.sin(beat * 0.4) * 0.3
-          torsoGroup.rotation.set(0, Math.sin(beat * 0.4) * 0.28, Math.sin(beat * 0.4) * 0.18)
-          headGroup.rotation.set(-0.08, 0, -Math.sin(beat * 0.4) * 0.18)
-          leftArm.rotation.set(t * 7.2, 0, -1.15)
-          rightArm.rotation.set(-t * 7.2, 0, 1.15)
-          leftLeg.rotation.x = Math.sin(beat) * 0.38
-          rightLeg.rotation.x = -Math.sin(beat) * 0.38
-        } else if (we === 'DISCO_SWAY') {
+          root.position.y = Math.abs(Math.sin(beat * 0.8)) * 0.26
+          root.position.x = Math.sin(beat * 0.4) * 0.28
+          leftArm.rotation.set(t * 6.5, 0, -1.0)
+          rightArm.rotation.set(-t * 6.5, 0, 1.0)
+          leftLeg.rotation.x = Math.sin(beat) * 0.36
+          rightLeg.rotation.x = -Math.sin(beat) * 0.36
+        } else if (we === 'DISCO_SWAY' || we === 'FLAG_MARCH') {
           root.position.y = Math.abs(Math.sin(beat * 0.6)) * 0.22
-          root.position.x = Math.sin(beat * 0.45) * 0.38
-          torsoGroup.rotation.set(0, Math.sin(beat * 0.45) * 0.32, Math.sin(beat * 0.45) * 0.22)
-          headGroup.rotation.set(0, -Math.sin(beat * 0.45) * 0.22, -Math.sin(beat * 0.45) * 0.16)
-          rightArm.rotation.set(-2.2, 0, 0.85 + Math.sin(beat * 0.9) * 0.38)
-          leftArm.rotation.set(-0.4, 0, -0.85 - Math.sin(beat * 0.9) * 0.38)
-          leftLeg.rotation.x = Math.sin(beat * 0.45) * 0.3
-          rightLeg.rotation.x = -Math.sin(beat * 0.45) * 0.3
-        } else if (we === 'FLAG_MARCH' || we === 'FIST_PUMP' || we === 'DOUBLE_HOP' || we === 'TROPHY_LIFT') {
-          root.position.y = we === 'DOUBLE_HOP' ? Math.abs(Math.sin(beat * 1.15)) * 0.48 : Math.abs(Math.sin(beat * 0.8)) * 0.3
-          root.position.x = we === 'FLAG_MARCH' ? Math.sin(t * 2.6) * 0.42 : 0
-          root.rotation.y = userYaw + Math.sin(t * 3.0) * 0.35
-          torsoGroup.rotation.set(-0.04, Math.sin(beat * 0.5) * 0.16, Math.sin(beat * 0.5) * 0.14)
-          headGroup.rotation.set(-0.08, 0, -Math.sin(beat * 0.5) * 0.16)
-          leftArm.rotation.set(-2.35 + Math.sin(beat) * 0.4, 0, -0.6)
-          rightArm.rotation.set(we === 'TROPHY_LIFT' ? -2.65 : -2.05 + Math.cos(beat) * 0.55, 0, 0.6)
-          leftLeg.rotation.x = Math.sin(beat) * 0.58
-          rightLeg.rotation.x = -Math.sin(beat) * 0.58
+          root.position.x = Math.sin(beat * 0.45) * 0.34
+          torsoGroup.rotation.set(0, Math.sin(beat * 0.45) * 0.25, Math.sin(beat * 0.45) * 0.16)
+          leftArm.rotation.set(-2.15 + Math.sin(beat) * 0.35, 0, -0.95)
+          rightArm.rotation.set(-0.6 + Math.cos(beat) * 0.35, 0, 1.35)
+          leftLeg.rotation.x = Math.sin(beat * 0.5) * 0.35
+          rightLeg.rotation.x = -Math.sin(beat * 0.5) * 0.35
         } else {
-          // TN Election-style Kuthu Dance!
-          root.position.y = Math.abs(Math.sin(beat)) * 0.38
-          root.position.x = Math.sin(beat * 0.5) * 0.36
-          root.rotation.y = userYaw + Math.sin(beat * 0.5) * 0.42
-          torsoGroup.rotation.set(Math.abs(Math.sin(beat)) * 0.1 - 0.04, Math.sin(beat) * 0.22, Math.sin(beat * 0.5) * 0.2)
-          headGroup.rotation.set(-0.08 + Math.sin(beat * 2) * 0.08, 0, -Math.sin(beat * 0.5) * 0.22)
-          leftArm.rotation.set(Math.cos(beat) * 0.42 - 0.2, 0, -2.3 + Math.sin(beat) * 0.6)
-          rightArm.rotation.set(Math.sin(beat) * 0.42 - 0.2, 0, 2.3 - Math.cos(beat) * 0.6)
-          leftLeg.rotation.x = Math.sin(beat) * 0.54
-          rightLeg.rotation.x = -Math.sin(beat) * 0.54
+          // Energetic joyful jump celebration holding ball & bat high!
+          root.position.y = Math.abs(Math.sin(beat)) * 0.36
+          root.position.x = Math.sin(beat * 0.5) * 0.28
+          root.rotation.y = userYaw + Math.sin(beat * 0.5) * 0.36
+          torsoGroup.rotation.set(-0.05, Math.sin(beat) * 0.18, Math.sin(beat * 0.5) * 0.14)
+          headGroup.rotation.set(-0.06, 0, -Math.sin(beat * 0.5) * 0.16)
+          leftArm.rotation.set(-2.15 + Math.sin(beat) * 0.35, 0, -0.82)
+          rightArm.rotation.set(-1.3 + Math.cos(beat) * 0.4, 0, 1.25)
+          leftLeg.rotation.x = Math.sin(beat) * 0.48
+          rightLeg.rotation.x = -Math.sin(beat) * 0.48
         }
 
-        cloth.rotation.y = Math.sin(beat * 1.5) * 0.35
-        mouth.rotation.z = Math.PI
-        mouth.position.y = -0.14
+        smileGroup.rotation.z = 0
+        smileGroup.position.y = -0.2
         browL.rotation.z = 0.18
         browR.rotation.z = -0.18
         garland.visible = true
-        flagGroup.visible = true
-        trophy.visible = true
-        trophy.rotation.y = t * 2.8
-        trophy.position.y = 1.75 + Math.sin(beat * 0.5) * 0.15
-        moodSpot.color.setHex(Math.sin(beat * 0.5) > 0 ? 0xf59e0b : 0x19c37d)
-        moodSpot.intensity = 3.9
-        glowRing.scale.setScalar(1 + Math.abs(Math.sin(beat)) * 0.09)
-        shadow.scale.setScalar(Math.max(0.55, 1 - root.position.y * 0.45))
+        moodSpot.color.setHex(Math.sin(beat * 0.5) > 0 ? 0xfbbf24 : 0x38bdf8)
+        moodSpot.intensity = 3.2
+        glowRing.scale.setScalar(1 + Math.abs(Math.sin(beat)) * 0.08)
+        shadow.scale.setScalar(Math.max(0.58, 1 - root.position.y * 0.42))
         ;(puddle.material as THREE.MeshBasicMaterial).opacity = 0
-
         confetti.forEach((c) => {
           c.mesh.visible = true
-          const prog = (t * c.speed * 0.65 + c.offset) % 1
-          const a = c.angle + t * 1.9
-          c.mesh.position.set(Math.cos(a) * c.radius * (0.9 + prog * 0.35), 3.7 - prog * 3.6, Math.sin(a) * c.radius * (0.9 + prog * 0.35))
-          c.mesh.rotation.set(t * 5 + c.offset, t * 6, 0)
+          const prog = (t * c.speed * 0.6 + c.offset) % 1
+          const a = c.angle + t * 1.8
+          c.mesh.position.set(Math.cos(a) * c.radius, 3.8 - prog * 3.7, Math.sin(a) * c.radius)
+          c.mesh.rotation.set(t * 4 + c.offset, t * 5, 0)
         })
         tears.forEach((d) => { d.mesh.visible = false })
       } else if (m === 'CRY') {
         const le = loseEmoteRef.current
-        if (le === 'KNEEL_HEAD_HIT') {
-          // Kneels onto pitch & repeatedly hits forehead in disbelief ("aiyo!")
-          root.position.y = -0.42
-          leftLeg.rotation.x = 1.48
-          rightLeg.rotation.x = 1.48
-          torsoGroup.rotation.set(0.45, 0, Math.sin(t * 14) * 0.04)
-          headGroup.rotation.set(0.44 + Math.sin(t * 7.8) * 0.14, 0, Math.sin(t * 5) * 0.09)
-          rightArm.rotation.set(-2.5 + Math.sin(t * 10.5) * 0.38, 0, 0.58 + Math.sin(t * 10.5) * 0.25)
-          leftArm.rotation.set(-1.78, 0, -0.48)
-        } else if (le === 'POUND_PITCH') {
-          root.position.y = -0.44
-          leftLeg.rotation.x = 1.5
-          rightLeg.rotation.x = 1.5
-          torsoGroup.rotation.set(0.58 + Math.sin(t * 8) * 0.08, 0, 0)
-          headGroup.rotation.set(0.38, 0, Math.sin(t * 6) * 0.1)
-          leftArm.rotation.set(-0.98 - Math.abs(Math.sin(t * 8.5)) * 0.55, 0, -0.2)
-          rightArm.rotation.set(-0.98 - Math.abs(Math.cos(t * 8.5)) * 0.55, 0, 0.2)
-        } else if (le === 'DROP_BAT_KNEEL') {
-          root.position.y = -0.42
-          leftLeg.rotation.x = 1.48
-          rightLeg.rotation.x = 1.48
-          torsoGroup.rotation.set(0.4, 0, Math.sin(t * 3) * 0.05)
-          headGroup.rotation.set(0.5, 0, Math.sin(t * 2.4) * 0.07)
-          leftArm.rotation.set(-1.7, 0, -0.42)
-          rightArm.rotation.set(-0.35, 0, 0.62)
-          batGroup.position.set(0.6, -0.2, 0.52)
-          batGroup.rotation.set(Math.PI * 0.48, 0.2, 1.35)
-        } else if (le === 'COLLAPSE_BACK') {
-          const fall = Math.min(1, (Math.sin(t * 1.1) * 0.5 + 0.5) * 1.3)
-          root.position.y = -0.28 - fall * 0.2
-          root.rotation.x = -0.58 - fall * 0.4
-          torsoGroup.rotation.set(0.1, 0, 0)
-          headGroup.rotation.set(0.28, Math.sin(t * 5) * 0.14, 0)
-          leftArm.rotation.set(-1.2, 0, -1.5)
-          rightArm.rotation.set(-1.2, 0, 1.5)
-          leftLeg.rotation.x = 0.85
-          rightLeg.rotation.x = 0.72
-        } else if (le === 'DRAMATIC_FAINT') {
-          root.position.y = -0.32
-          root.rotation.z = Math.sin(t * 1.5) * 0.32 + 0.85
-          torsoGroup.rotation.set(0.15, 0, 0.2)
-          headGroup.rotation.set(0.25, Math.sin(t * 6) * 0.22, 0.2)
-          leftArm.rotation.set(-1.55, 0, -0.85)
-          rightArm.rotation.set(-0.55, 0, 1.15)
-          leftLeg.rotation.x = 0.4
-          rightLeg.rotation.x = -0.2
-        } else if (le === 'HEAD_SHAKE_SOB') {
-          root.position.y = -0.24
-          leftLeg.rotation.x = 0.9
-          rightLeg.rotation.x = 0.9
-          torsoGroup.rotation.set(0.36, 0, Math.sin(t * 14) * 0.03)
-          headGroup.rotation.set(0.28, Math.sin(t * 8.5) * 0.4, Math.sin(t * 4.5) * 0.1)
-          leftArm.rotation.set(-1.75, 0, -0.45)
-          rightArm.rotation.set(-1.75, 0, 0.45)
-        } else if (le === 'COVER_EYES_ROCK') {
-          root.position.y = -0.4
-          leftLeg.rotation.x = 1.44
-          rightLeg.rotation.x = 1.44
-          torsoGroup.rotation.set(0.4 + Math.sin(t * 3.8) * 0.15, 0, Math.sin(t * 2.5) * 0.1)
-          headGroup.rotation.set(0.36, 0, 0)
-          leftArm.rotation.set(-1.85, 0, -0.28)
-          rightArm.rotation.set(-1.85, 0, 0.28)
-        } else {
+        if (le === 'DROP_BAT_KNEEL') {
           root.position.y = -0.34
-          leftLeg.rotation.x = 1.25
-          rightLeg.rotation.x = 1.25
-          torsoGroup.rotation.set(0.44, 0, Math.sin(t * 12) * 0.025)
-          headGroup.rotation.set(0.42 + Math.sin(t * 9) * 0.05, 0, Math.sin(t * 4) * 0.07)
-          leftArm.rotation.set(-1.72, 0, -0.42)
-          rightArm.rotation.set(-2.0, 0, 0.3)
+          leftLeg.rotation.x = 1.4
+          rightLeg.rotation.x = 1.4
+          torsoGroup.rotation.set(0.35, 0, Math.sin(t * 3) * 0.04)
+          headGroup.rotation.set(0.4, 0, Math.sin(t * 2.4) * 0.08)
+          leftArm.rotation.set(-1.7, 0, -0.35)
+          rightArm.rotation.set(-0.3, 0, 0.55)
+          batGroup.position.set(0.48, -0.22, 0.48)
+          batGroup.rotation.set(Math.PI * 0.48, 0.2, 1.35)
+        } else if (le === 'POUND_PITCH') {
+          root.position.y = -0.36
+          leftLeg.rotation.x = 1.42
+          rightLeg.rotation.x = 1.42
+          torsoGroup.rotation.set(0.48 + Math.sin(t * 8) * 0.08, 0, 0)
+          headGroup.rotation.set(0.34, 0, Math.sin(t * 6) * 0.1)
+          leftArm.rotation.set(-0.98 - Math.abs(Math.sin(t * 8.5)) * 0.5, 0, -0.2)
+          rightArm.rotation.set(-0.98 - Math.abs(Math.cos(t * 8.5)) * 0.5, 0, 0.2)
+        } else if (le === 'COLLAPSE_BACK' || le === 'DRAMATIC_FAINT') {
+          root.position.y = -0.28
+          root.rotation.x = -0.52
+          torsoGroup.rotation.set(0.1, 0, 0)
+          headGroup.rotation.set(0.24, Math.sin(t * 5) * 0.16, 0)
+          leftArm.rotation.set(-1.1, 0, -1.2)
+          rightArm.rotation.set(-1.1, 0, 1.2)
+          leftLeg.rotation.x = 0.72
+          rightLeg.rotation.x = 0.65
+        } else {
+          // Kneel & forehead tap
+          root.position.y = -0.34
+          leftLeg.rotation.x = 1.38
+          rightLeg.rotation.x = 1.38
+          torsoGroup.rotation.set(0.38, 0, Math.sin(t * 14) * 0.03)
+          headGroup.rotation.set(0.36 + Math.sin(t * 7.2) * 0.1, 0, Math.sin(t * 5) * 0.08)
+          rightArm.rotation.set(-2.35 + Math.sin(t * 9.5) * 0.28, 0, 0.52)
+          leftArm.rotation.set(-1.7, 0, -0.38)
         }
 
-        mouth.rotation.z = 0
-        mouth.position.y = -0.2
-        browL.rotation.z = 0.42
-        browR.rotation.z = -0.42
+        smileGroup.rotation.z = Math.PI
+        smileGroup.position.y = -0.26
+        browL.rotation.z = 0.38
+        browR.rotation.z = -0.38
         garland.visible = false
-        flagGroup.visible = false
-        trophy.visible = false
         moodSpot.color.setHex(0x38bdf8)
-        moodSpot.intensity = 2.6
-        glowRing.scale.setScalar(0.97)
-        shadow.scale.setScalar(1.12)
+        moodSpot.intensity = 2.4
+        shadow.scale.setScalar(1.08)
         ;(puddle.material as THREE.MeshBasicMaterial).opacity = 0.42 + Math.sin(t * 3) * 0.08
-        puddle.scale.setScalar(0.9 + Math.sin(t * 2) * 0.08)
-
         confetti.forEach((c) => { c.mesh.visible = false })
         tears.forEach((d) => {
           d.mesh.visible = true
-          const prog = (t * 1.5 + d.phase) % 1
-          d.mesh.position.set(d.side * (0.14 + prog * 0.36), 1.8 - prog * 1.78, 0.56 + prog * 0.3)
+          const prog = (t * 1.45 + d.phase) % 1
+          d.mesh.position.set(d.side * (0.2 + prog * 0.42), 1.85 - prog * 1.82, 0.58 + prog * 0.25)
         })
       } else {
-        root.position.y = Math.sin(t * 2.6) * 0.035
-        root.rotation.y = userYaw + Math.sin(t * 0.85) * 0.22
-        torsoGroup.rotation.set(0, 0, Math.sin(t * 1.3) * 0.02)
-        headGroup.rotation.set(0, Math.sin(t * 1.5) * 0.12, 0)
-        leftArm.rotation.set(Math.sin(t * 2.6) * 0.08, 0, -0.18)
-        rightArm.rotation.set(-0.2 + Math.sin(t * 2.6) * 0.06, 0, 0.18)
+        // EXACT iconic reference pose: Right hand raised holding big red ball, left hand holding bat upright!
+        root.position.y = Math.sin(t * 2.4) * 0.04
+        root.rotation.y = userYaw + Math.sin(t * 0.9) * 0.16
+        torsoGroup.rotation.set(0, 0, Math.sin(t * 1.2) * 0.02)
+        headGroup.rotation.set(0, Math.sin(t * 1.4) * 0.1, 0)
+        leftArm.rotation.set(-0.35, 0, -2.05 + Math.sin(t * 2.4) * 0.06) // Raised holding big red ball!
+        rightArm.rotation.set(-0.15, 0, 0.85 - Math.sin(t * 2.4) * 0.05) // Gripping upright willow bat!
         leftLeg.rotation.x = 0
         rightLeg.rotation.x = 0
-        mouth.rotation.z = Math.PI
-        mouth.position.y = -0.14
-        browL.rotation.z = 0
-        browR.rotation.z = 0
+        smileGroup.rotation.z = 0
+        smileGroup.position.y = -0.2
+        browL.rotation.z = 0.08
+        browR.rotation.z = -0.08
         garland.visible = false
-        flagGroup.visible = false
-        trophy.visible = false
-        moodSpot.intensity = m === 'DRAW' ? 1.2 : 0.7
+        moodSpot.intensity = 0.8
         ;(puddle.material as THREE.MeshBasicMaterial).opacity = 0
         confetti.forEach((c) => { c.mesh.visible = false })
         tears.forEach((d) => { d.mesh.visible = false })
@@ -610,6 +716,9 @@ export function Mascot3D({
       renderer.domElement.removeEventListener('pointerdown', onDown)
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
+      ballTex.dispose()
+      jerseyTex.dispose()
+      batTex.dispose()
       renderer.dispose()
     }
   }, [archetype, primaryColor, secondaryColor, accentColor, height])
@@ -624,21 +733,21 @@ export function Mascot3D({
           : 'Ready'
   const moodBadgeClass =
     mood === 'DANCE'
-      ? 'bg-turf text-war'
+      ? 'bg-gold text-war'
       : mood === 'CRY'
-        ? 'bg-cyan text-war'
+        ? 'bg-cherry text-white'
         : mood === 'DRAW'
-          ? 'bg-gold text-war'
+          ? 'bg-cyan text-war'
           : 'bg-war-elevated text-text-muted'
 
   return (
     <div className="war-panel chamfer overflow-hidden flex flex-col">
-      <div className="flex items-center justify-between px-3.5 py-2 border-b border-war-border/70">
+      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-war-border/70">
         <div className="min-w-0">
-          <p className="font-display text-xs font-bold uppercase tracking-wider text-text-primary truncate">{name}</p>
+          <p className="font-display text-sm font-bold uppercase tracking-wider text-text-primary truncate">{name}</p>
           {!compact && <p className="text-[11px] text-text-muted truncate">{teamName}</p>}
         </div>
-        <span className={`px-2 py-0.5 text-[10px] font-display font-bold uppercase tracking-wider shrink-0 chamfer-sm ${moodBadgeClass}`}>
+        <span className={`px-2.5 py-0.5 text-[10px] font-display font-bold uppercase tracking-wider shrink-0 rounded-full ${moodBadgeClass}`}>
           {moodLabel}
         </span>
       </div>
@@ -655,7 +764,7 @@ export function Mascot3D({
           ref={containerRef}
           style={{ height }}
           className="w-full cursor-grab active:cursor-grabbing relative"
-          aria-label={`3D jersey player mascot ${name} for ${teamName}, currently ${moodLabel}`}
+          aria-label={`3D cartoon cricket mascot ${name} for ${teamName}, currently ${moodLabel}`}
           title="Drag left/right to rotate"
         />
       )}

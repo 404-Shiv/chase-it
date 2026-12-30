@@ -1,6 +1,7 @@
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import { Header } from './components/Header'
 import { CricketLogo } from './components/CricketLogo'
+import { CricketFieldBg } from './components/CricketFieldBg'
 import { HomePage } from './pages/HomePage'
 import { RoomPage } from './pages/RoomPage'
 import { LeaderboardsPage } from './pages/LeaderboardsPage'
@@ -10,6 +11,8 @@ import { AboutPage } from './pages/AboutPage'
 export function App() {
   return (
     <BrowserRouter>
+      {/* Live 2D Simulated Cricket Match running across the entire background */}
+      <CricketFieldBg />
       <div className="min-h-screen flex flex-col bg-transparent text-text-primary pb-16 md:pb-0">
         <Header />
         <div className="flex-1">
@@ -22,7 +25,7 @@ export function App() {
             <Route path="*" element={<HomePage />} />
           </Routes>
         </div>
-        <footer className="cricket-seam-top bg-war/95 py-6 px-4">
+        <footer className="cricket-seam-top bg-war/90 backdrop-blur-md py-6 px-4">
           <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-text-muted">
             <div className="flex items-center gap-2.5 text-center sm:text-left">
               <CricketLogo size={24} />
