@@ -152,6 +152,8 @@ export function runRoundRobinTournament(
 
   // Build balanced round-robin fixtures using the circle-method scheduler so EVERY team
   // plays equally in EVERY round (no team sits at 0 while another plays 5 back-to-back!):
+  // - 10 teams => EXACTLY 14 matches/team (70 matches total: 14 rounds x 5 matches/round)
+  // - 2–9 teams => Double round-robin N*(N-1) matches (e.g. 6 teams => 30 matches, 10 each!)
   const circleRounds = (n: number): Array<Array<[number, number]>> => {
     const slots = Array.from({ length: n }, (_, i) => i)
     const hasBye = n % 2 === 1
@@ -260,6 +262,7 @@ export function runRoundRobinTournament(
   const teamById = new Map<string, TeamSetup>(teams.map((t) => [t.meta.id, t]))
   const resolveWinnerLoser = (match: MatchSimulationResult, higherSeed: TeamSetup, lowerSeed: TeamSetup): [TeamSetup, TeamSetup] => {
     if (match.winnerId === lowerSeed.meta.id) return [lowerSeed, higherSeed]
+    // On tie/draw or higher seed win, higher seed advances
     return [higherSeed, lowerSeed]
   }
 
@@ -273,6 +276,7 @@ export function runRoundRobinTournament(
     const t3 = teamById.get(standings[2].teamId)!
     const t4 = teamById.get(standings[3].teamId)!
 
+    // Qualifier 1: #1 vs #2
     const q1: MatchSimulationResult = {
       ...simulateMatch(t1, t2, config, `${seed}-Q1-${t1.meta.shortCode}-${t2.meta.shortCode}`, true),
       stageLabel: 'QUALIFIER_1',
@@ -280,6 +284,7 @@ export function runRoundRobinTournament(
     playoffMatches.push(q1)
     const [q1Win, q1Lose] = resolveWinnerLoser(q1, t1, t2)
 
+    // Eliminator: #3 vs #4
     const elim: MatchSimulationResult = {
       ...simulateMatch(t3, t4, config, `${seed}-ELIM-${t3.meta.shortCode}-${t4.meta.shortCode}`, true),
       stageLabel: 'ELIMINATOR',
@@ -287,6 +292,7 @@ export function runRoundRobinTournament(
     playoffMatches.push(elim)
     const [elimWin] = resolveWinnerLoser(elim, t3, t4)
 
+    // Qualifier 2: Loser Q1 vs Winner Eliminator
     const q2: MatchSimulationResult = {
       ...simulateMatch(q1Lose, elimWin, config, `${seed}-Q2-${q1Lose.meta.shortCode}-${elimWin.meta.shortCode}`, true),
       stageLabel: 'QUALIFIER_2',
@@ -294,6 +300,7 @@ export function runRoundRobinTournament(
     playoffMatches.push(q2)
     const [q2Win] = resolveWinnerLoser(q2, q1Lose, elimWin)
 
+    // Grand Final: Winner Q1 vs Winner Q2
     const finalMatch: MatchSimulationResult = {
       ...simulateMatch(q1Win, q2Win, config, `${seed}-FINAL-${q1Win.meta.shortCode}-${q2Win.meta.shortCode}`, true),
       stageLabel: 'FINAL',
