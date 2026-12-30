@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
-import { FastForward, Pause, Play, ArrowRight } from 'lucide-react'
-import type { MatchBallEvent, MatchSimulationResult } from '../data/types'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { FastForward, Pause, Play, ArrowRight, SlidersHorizontal } from 'lucide-react'
+import type { BattingIntent, BowlingPlan, IntentFrequency, MatchBallEvent, MatchSimulationResult } from '../data/types'
 import { FORMAT_META } from '../data/indiaConditions'
 
 interface LiveScoreboardSimProps {
@@ -13,6 +13,10 @@ interface LiveScoreboardSimProps {
   showNextButton?: boolean
   autoAdvance?: boolean
   nextLabel?: string
+  intentFrequency?: IntentFrequency
+  initialIntent?: BattingIntent
+  initialBowlPlan?: BowlingPlan
+  onTacticChange?: (intent: BattingIntent, bowlPlan: BowlingPlan, over: number) => void
   onComplete: () => void
 }
 
@@ -44,6 +48,10 @@ export function LiveScoreboardSim({
   showNextButton = false,
   autoAdvance = true,
   nextLabel = 'Next Match',
+  intentFrequency = 'ONCE',
+  initialIntent = 'BALANCED',
+  initialBowlPlan = 'BALANCED',
+  onTacticChange,
   onComplete,
 }: LiveScoreboardSimProps) {
   const isTest = match.format === 'TEST'
@@ -71,25 +79,46 @@ export function LiveScoreboardSim({
   const [speed, setSpeed] = useState<Speed>(defaultSpeed)
   const [paused, setPaused] = useState(false)
   const [cursor, setCursor] = useState(0)
+  const [liveIntent, setLiveIntent] = useState<BattingIntent>(initialIntent)
+  const [liveBowlPlan, setLiveBowlPlan] = useState<BowlingPlan>(initialBowlPlan)
+  const [checkpointOpen, setCheckpointOpen] = useState(false)
+  const triggeredCheckpoints = useRef<Set<string>>(new Set())
   const finished = cursor >= flatBalls.length
+
+  const checkpointStep = intentFrequency === 'EVERY_5' ? 5 : intentFrequency === 'EVERY_10' ? 10 : 0
 
   useEffect(() => {
     setCursor(0)
     setPaused(false)
+    setCheckpointOpen(false)
+    triggeredCheckpoints.current = new Set()
   }, [match.id])
 
   useEffect(() => {
-    if (paused) return
+    if (paused || checkpointOpen) return
     if (finished) {
       if (showNextButton && !autoAdvance) return
       const doneTimer = window.setTimeout(onComplete, autoAdvance ? 550 : 320)
       return () => window.clearTimeout(doneTimer)
     }
+    // Check if we crossed an over checkpoint (5 or 10 overs)
+    if (checkpointStep > 0 && cursor > 0) {
+      const ev = flatBalls[cursor]
+      if (ev && ev.over > 0 && ev.over % checkpointStep === 0 && ev.ball === 1) {
+        const key = `${ev.innIndex}-${ev.over}`
+        if (!triggeredCheckpoints.current.has(key)) {
+          triggeredCheckpoints.current.add(key)
+          setCheckpointOpen(true)
+          setPaused(true)
+          return
+        }
+      }
+    }
     const timer = window.setTimeout(() => {
       setCursor((c) => c + 1)
     }, SPEED_MS[speed])
     return () => window.clearTimeout(timer)
-  }, [cursor, flatBalls.length, finished, speed, paused, showNextButton, autoAdvance, onComplete])
+  }, [cursor, flatBalls, finished, speed, paused, checkpointOpen, checkpointStep, showNextButton, autoAdvance, onComplete])
 
   const safeIdx = Math.min(cursor, Math.max(0, flatBalls.length - 1))
   const current = flatBalls[safeIdx]
@@ -251,6 +280,70 @@ export function LiveScoreboardSim({
               </button>
             )
           })}
+        </div>
+      )}
+
+      {/* Tactical Checkpoint Overlay (Every 5 / 10 Overs) */}
+      {checkpointOpen && !finished && current && (
+        <div className="rounded-xl border-2 border-gold bg-turf-soft p-4 space-y-3 shadow-md">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-display text-xs sm:text-sm font-extrabold uppercase text-gold flex items-center gap-1.5">
+              <SlidersHorizontal className="h-4 w-4" />
+              Over {current.over} Tactical Checkpoint ({intentFrequency === 'EVERY_5' ? 'Every 5 Overs' : 'Every 10 Overs'})
+            </p>
+            <span className="font-display text-[11px] font-bold text-text-primary tabular-nums">
+              {current.innShort} {runsNum}/{wktsText ?? 0}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="space-y-1.5">
+              <p className="font-display text-[10px] font-bold uppercase text-text-muted">Batting Intent</p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['DEFEND', 'BALANCED', 'ATTACK'] as const).map((i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setLiveIntent(i)}
+                    className={`py-1.5 font-display text-[10px] font-bold uppercase chamfer-sm border ${
+                      liveIntent === i ? 'bg-gold text-white border-gold' : 'bg-war text-text-primary border-war-border'
+                    }`}
+                  >
+                    {i}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <p className="font-display text-[10px] font-bold uppercase text-text-muted">Bowling Plan</p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['CONTAIN', 'BALANCED', 'STRIKE'] as const).map((b) => (
+                  <button
+                    key={b}
+                    type="button"
+                    onClick={() => setLiveBowlPlan(b)}
+                    className={`py-1.5 font-display text-[10px] font-bold uppercase chamfer-sm border ${
+                      liveBowlPlan === b ? 'bg-text-primary text-war border-text-primary' : 'bg-war text-text-primary border-war-border'
+                    }`}
+                  >
+                    {b}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                onTacticChange?.(liveIntent, liveBowlPlan, current.over)
+                setCheckpointOpen(false)
+                setPaused(false)
+              }}
+              className="rounded-lg bg-gold px-4 py-2 font-display text-xs font-bold uppercase text-white hover:bg-gold-bright"
+            >
+              Apply Tactics &amp; Resume →
+            </button>
+          </div>
         </div>
       )}
 

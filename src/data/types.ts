@@ -261,9 +261,12 @@ export interface InningsSummary {
   ballLog: MatchBallEvent[]
 }
 
+export type MatchStageLabel = 'LEAGUE' | 'QUALIFIER_1' | 'ELIMINATOR' | 'QUALIFIER_2' | 'FINAL'
+
 export interface MatchSimulationResult {
   id: string
   format: GameFormat
+  stageLabel?: MatchStageLabel
   teamAId: string
   teamAName: string
   teamBId: string
@@ -311,6 +314,7 @@ export interface RoundRobinStanding {
 export interface RoomTournamentResult {
   config: GameConfig
   matches: MatchSimulationResult[]
+  playoffMatches?: MatchSimulationResult[]
   standings: RoundRobinStanding[]
   champion: RoundRobinStanding
   runnerUp: RoundRobinStanding
