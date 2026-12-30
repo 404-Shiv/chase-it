@@ -150,30 +150,48 @@ export function runRoundRobinTournament(
     })
   }
 
-  // Build balanced round-robin fixtures for ANY team count N (2–10, NO hardcoded 10-team crash!):
-  // - 10 teams => EXACTLY 14 matches/team (70 league matches total)
-  // - 2–9 teams (e.g. 6 humans with No AI) => Double round-robin N*(N-1) matches (6 teams => 30 matches, 10 each!)
-  const fixtures: Array<[number, number]> = []
-  for (let i = 0; i < teams.length; i++) {
-    for (let j = i + 1; j < teams.length; j++) {
-      fixtures.push([i, j])
+  // Build balanced round-robin fixtures using the circle-method scheduler so EVERY team
+  // plays equally in EVERY round (no team sits at 0 while another plays 5 back-to-back!):
+  // - 10 teams => EXACTLY 14 matches/team (70 matches total: 14 rounds x 5 matches/round)
+  // - 2–9 teams => Double round-robin N*(N-1) matches (e.g. 6 teams => 30 matches, 10 each!)
+  const circleRounds = (n: number): Array<Array<[number, number]>> => {
+    const slots = Array.from({ length: n }, (_, i) => i)
+    const hasBye = n % 2 === 1
+    if (hasBye) slots.push(-1)
+    const m = slots.length
+    const rounds: Array<Array<[number, number]>> = []
+    for (let r = 0; r < m - 1; r++) {
+      const round: Array<[number, number]> = []
+      for (let i = 0; i < m / 2; i++) {
+        const a = slots[i]
+        const b = slots[m - 1 - i]
+        if (a !== -1 && b !== -1) {
+          round.push(r % 2 === 0 ? [a, b] : [b, a])
+        }
+      }
+      rounds.push(round)
+      // Rotate all except slots[0]
+      const fixed = slots[0]
+      const last = slots[m - 1]
+      const rest = slots.slice(1, m - 1)
+      slots.splice(0, m, fixed, last, ...rest)
     }
+    return rounds
   }
+
+  const baseRounds = circleRounds(teams.length)
+  const fixtures: Array<[number, number]> = []
   if (teams.length === 10) {
-    // 2. Add 25 balanced return fixtures (5 extra per team => 14 matches each!)
-    for (let i = 0; i < teams.length; i++) {
-      fixtures.push([(i + 1) % teams.length, i])
-      fixtures.push([(i + 2) % teams.length, i])
-    }
-    for (let i = 0; i < 5; i++) {
-      fixtures.push([i + 5, i])
+    // All 9 first-leg rounds (45 matches => 9 each) + first 5 return-leg rounds (25 matches => +5 each = 14 each!)
+    for (const r of baseRounds) fixtures.push(...r)
+    for (const r of baseRounds.slice(0, 5)) {
+      for (const [a, b] of r) fixtures.push([b, a])
     }
   } else {
-    // Return leg for every pair => perfectly balanced home-and-away double round-robin!
-    for (let i = 0; i < teams.length; i++) {
-      for (let j = i + 1; j < teams.length; j++) {
-        fixtures.push([j, i])
-      }
+    // Complete double round-robin in fair interleaved rounds
+    for (const r of baseRounds) fixtures.push(...r)
+    for (const r of baseRounds) {
+      for (const [a, b] of r) fixtures.push([b, a])
     }
   }
 
