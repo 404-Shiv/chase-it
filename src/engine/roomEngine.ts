@@ -182,13 +182,16 @@ export function runRoundRobinTournament(
     matchIdx++
     const teamA = teams[idxA]
     const teamB = teams[idxB]
-    const res = simulateMatch(
-      teamA,
-      teamB,
-      config,
-      `${seed}-m${matchIdx}-${teamA.meta.shortCode}-${teamB.meta.shortCode}`,
-      true,
-    )
+    const res: MatchSimulationResult = {
+      ...simulateMatch(
+        teamA,
+        teamB,
+        config,
+        `${seed}-m${matchIdx}-${teamA.meta.shortCode}-${teamB.meta.shortCode}`,
+        true,
+      ),
+      stageLabel: 'LEAGUE',
+    }
     matches.push(res)
 
     const sA = table.get(teamA.meta.id)!
@@ -243,15 +246,80 @@ export function runRoundRobinTournament(
 
   standings.sort((a, b) => b.points - a.points || b.nrrOrQuotient - a.nrrOrQuotient || b.runsFor - a.runsFor)
 
-  const corner = computeStatsCorner(matches)
+  // === IPL-STYLE QUALIFIERS / PLAYOFFS (Live Updating Scoreboard ONLY for these!) ===
+  const teamById = new Map<string, TeamSetup>(teams.map((t) => [t.meta.id, t]))
+  const resolveWinnerLoser = (match: MatchSimulationResult, higherSeed: TeamSetup, lowerSeed: TeamSetup): [TeamSetup, TeamSetup] => {
+    if (match.winnerId === lowerSeed.meta.id) return [lowerSeed, higherSeed]
+    // On tie/draw or higher seed win, higher seed advances
+    return [higherSeed, lowerSeed]
+  }
+
+  const playoffMatches: MatchSimulationResult[] = []
+  let finalChampionStanding = standings[0]
+  let finalRunnerUpStanding = standings[1] ?? standings[0]
+
+  if (standings.length >= 4) {
+    const t1 = teamById.get(standings[0].teamId)!
+    const t2 = teamById.get(standings[1].teamId)!
+    const t3 = teamById.get(standings[2].teamId)!
+    const t4 = teamById.get(standings[3].teamId)!
+
+    // Qualifier 1: #1 vs #2
+    const q1: MatchSimulationResult = {
+      ...simulateMatch(t1, t2, config, `${seed}-Q1-${t1.meta.shortCode}-${t2.meta.shortCode}`, true),
+      stageLabel: 'QUALIFIER_1',
+    }
+    playoffMatches.push(q1)
+    const [q1Win, q1Lose] = resolveWinnerLoser(q1, t1, t2)
+
+    // Eliminator: #3 vs #4
+    const elim: MatchSimulationResult = {
+      ...simulateMatch(t3, t4, config, `${seed}-ELIM-${t3.meta.shortCode}-${t4.meta.shortCode}`, true),
+      stageLabel: 'ELIMINATOR',
+    }
+    playoffMatches.push(elim)
+    const [elimWin] = resolveWinnerLoser(elim, t3, t4)
+
+    // Qualifier 2: Loser Q1 vs Winner Eliminator
+    const q2: MatchSimulationResult = {
+      ...simulateMatch(q1Lose, elimWin, config, `${seed}-Q2-${q1Lose.meta.shortCode}-${elimWin.meta.shortCode}`, true),
+      stageLabel: 'QUALIFIER_2',
+    }
+    playoffMatches.push(q2)
+    const [q2Win] = resolveWinnerLoser(q2, q1Lose, elimWin)
+
+    // Grand Final: Winner Q1 vs Winner Q2
+    const finalMatch: MatchSimulationResult = {
+      ...simulateMatch(q1Win, q2Win, config, `${seed}-FINAL-${q1Win.meta.shortCode}-${q2Win.meta.shortCode}`, true),
+      stageLabel: 'FINAL',
+    }
+    playoffMatches.push(finalMatch)
+    const [champTeam, runnerTeam] = resolveWinnerLoser(finalMatch, q1Win, q2Win)
+    finalChampionStanding = standings.find((s) => s.teamId === champTeam.meta.id) ?? standings[0]
+    finalRunnerUpStanding = standings.find((s) => s.teamId === runnerTeam.meta.id) ?? standings[1]
+  } else if (standings.length >= 2) {
+    const t1 = teamById.get(standings[0].teamId)!
+    const t2 = teamById.get(standings[1].teamId)!
+    const finalMatch: MatchSimulationResult = {
+      ...simulateMatch(t1, t2, config, `${seed}-FINAL-${t1.meta.shortCode}-${t2.meta.shortCode}`, true),
+      stageLabel: 'FINAL',
+    }
+    playoffMatches.push(finalMatch)
+    const [champTeam, runnerTeam] = resolveWinnerLoser(finalMatch, t1, t2)
+    finalChampionStanding = standings.find((s) => s.teamId === champTeam.meta.id) ?? standings[0]
+    finalRunnerUpStanding = standings.find((s) => s.teamId === runnerTeam.meta.id) ?? standings[1]
+  }
+
+  const corner = computeStatsCorner([...matches, ...playoffMatches])
   const tactician = [...standings].sort((a, b) => b.positionFitAvg - a.positionFitAvg)[0]
 
   return {
     config,
     matches,
+    playoffMatches,
     standings,
-    champion: standings[0],
-    runnerUp: standings[1],
+    champion: finalChampionStanding,
+    runnerUp: finalRunnerUpStanding,
     bestBatter: {
       name: corner.topRuns[0]?.name ?? '—',
       teamName: corner.topRuns[0]?.teamName ?? '—',
