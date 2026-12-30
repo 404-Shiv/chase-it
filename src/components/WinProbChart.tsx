@@ -29,15 +29,15 @@ export function WinProbChart({ series, teamBName }: WinProbChartProps) {
         <span className="font-display text-[11px] font-bold uppercase tracking-widest text-text-muted">
           Win Probability Worm ({teamBName})
         </span>
-        <span className="font-display text-xs font-bold text-turf-bright tabular-nums">
+        <span className="font-display text-xs font-bold text-gold tabular-nums">
           Final: {lastProb}%
         </span>
       </div>
       <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-36" role="img" aria-label={`Win probability chart ending at ${lastProb}%`}>
         <defs>
           <linearGradient id="wpGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#19C37D" stopOpacity="0.38" />
-            <stop offset="100%" stopColor="#19C37D" stopOpacity="0.02" />
+            <stop offset="0%" stopColor="#C82560" stopOpacity="0.34" />
+            <stop offset="100%" stopColor="#C82560" stopOpacity="0.03" />
           </linearGradient>
         </defs>
         {/* 50% midpoint line */}
@@ -46,18 +46,18 @@ export function WinProbChart({ series, teamBName }: WinProbChartProps) {
           y1={padY + innerH / 2}
           x2={padX + innerW}
           y2={padY + innerH / 2}
-          stroke="#233847"
+          stroke="#D9CCB8"
           strokeDasharray="4 4"
         />
-        <text x="4" y={padY + 4} fill="#93a7b8" fontSize="9" fontFamily="Chakra Petch">100</text>
-        <text x="8" y={padY + innerH / 2 + 3} fill="#93a7b8" fontSize="9" fontFamily="Chakra Petch">50</text>
-        <text x="12" y={padY + innerH + 3} fill="#93a7b8" fontSize="9" fontFamily="Chakra Petch">0</text>
+        <text x="4" y={padY + 4} fill="#62584E" fontSize="9" fontFamily="Chakra Petch">100</text>
+        <text x="8" y={padY + innerH / 2 + 3} fill="#62584E" fontSize="9" fontFamily="Chakra Petch">50</text>
+        <text x="12" y={padY + innerH + 3} fill="#62584E" fontSize="9" fontFamily="Chakra Petch">0</text>
 
         <path d={areaD} fill="url(#wpGrad)" />
-        <path d={lineD} fill="none" stroke="#19C37D" strokeWidth="2.5" strokeLinejoin="round" />
+        <path d={lineD} fill="none" stroke="#C82560" strokeWidth="2.5" strokeLinejoin="round" />
 
         {pts.filter((p) => p.wicket).map((p, idx) => (
-          <circle key={idx} cx={p.x} cy={p.y} r="4.2" fill="#E0483E" stroke="#091117" strokeWidth="1.5" />
+          <circle key={idx} cx={p.x} cy={p.y} r="4.2" fill="#1E1916" stroke="#FAF6EE" strokeWidth="1.5" />
         ))}
       </svg>
     </div>
