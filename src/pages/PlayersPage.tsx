@@ -35,13 +35,13 @@ export function PlayersPage() {
         <div className="war-panel chamfer p-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">
-              2006–Present Database · Instant Records Popup
+              Player Database · Instant Records Popup
             </p>
             <h1 className="font-display text-3xl sm:text-4xl font-bold uppercase text-text-primary mt-1">
               Players, Best Positions & 4-Format Records
             </h1>
             <p className="text-xs text-text-muted mt-1">
-              Includes Sachin, Sehwag, Dravid, Kallis, Muralitharan, Ponting & more in <strong>All-Time</strong> (played 2006+). Click any player for T20, ODI, Test & IPL records popup.
+              Includes legends and active stars across <strong>All-Time</strong> & <strong>Current Form</strong>. Click any player for T20, ODI, Test & IPL records popup.
             </p>
           </div>
           <div className="flex gap-1.5">
@@ -145,7 +145,7 @@ export function PlayersPage() {
         </div>
 
         <p className="text-xs font-display uppercase tracking-wider text-text-muted">
-          Showing {filtered.length} players ({basis === 'ALL_TIME' ? '2006–present All-Time' : 'Active Current Form'})
+          Showing {filtered.length} players ({basis === 'ALL_TIME' ? 'All-Time' : 'Active Current Form'})
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

@@ -78,8 +78,8 @@ export function pickRandomCountry(
 
 /**
  * Returns 10 to 15 eligible players from `country` when spinning.
- * Prefers players who played `format` first, and if a nation has fewer than 10 in that format,
- * tops up with other players from the SAME country so EVERY country spin shows at least 10!
+ * Shows the TOP 2–3 highest-rated players from that country first,
+ * and fills the remaining slots RANDOMLY (mostly random overall!).
  */
 export function generateAllCountryFormatPlayers(
   country: string,
@@ -114,12 +114,31 @@ export function generateAllCountryFormatPlayers(
     combined.push(...extras)
   }
 
-  const shuffled = [...combined]
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1))
-    ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+  // Rank players by format effectiveness so we pin the Top 2–3 stars at the top
+  const rate = (p: Player): number => {
+    const tr = getActiveTraits(p, basis)
+    const r = p.records[format]
+    if (p.role === 'BOWL') {
+      return Math.max(tr.paceBowling, tr.swingBowling, tr.spinBowling) + (r.econ > 0 ? (8.5 - r.econ) * 2.5 : 0)
+    }
+    const bat = (tr.batVsPace + tr.batVsSpin + (format === 'TEST' ? tr.patience : tr.powerHitting)) / 3
+    const eff = format === 'IPL' || format === 'T20' ? (r.avg - 28) * 0.45 + (r.sr - 130) * 0.16 : (r.avg - 36) * 0.4
+    return bat + eff + tr.clutch * 0.1
   }
-  return shuffled.slice(0, 15).sort((a, b) => b.credits - a.credits)
+
+  const byRank = [...combined].sort((a, b) => rate(b) - rate(a))
+  const topCount = Math.min(3, Math.max(2, Math.floor(byRank.length * 0.2)))
+  const topStars = byRank.slice(0, Math.min(topCount, byRank.length))
+  const topIds = new Set(topStars.map((p) => p.id))
+
+  // Shuffle the REST completely randomly (mostly random!)
+  const rest = combined.filter((p) => !topIds.has(p.id))
+  for (let i = rest.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    ;[rest[i], rest[j]] = [rest[j], rest[i]]
+  }
+
+  return [...topStars, ...rest].slice(0, 15)
 }
 
 /** Legacy alias returning up to 15 random country players for the active format */

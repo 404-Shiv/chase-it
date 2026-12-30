@@ -154,7 +154,7 @@ export function buildAnalystReport(
   )
   whatIfs.push({
     id: 'wi-basis',
-    title: `Score Basis Test: ${otherBasis === 'ALL_TIME' ? 'All-Time (2006–present)' : 'Current Form'}`,
+    title: `Score Basis Test: ${otherBasis === 'ALL_TIME' ? 'All-Time' : 'Current Form'}`,
     description: 'Simulates this exact XI under the opposite rating basis to see how peak vs. current form changes odds.',
     baselineWinPct: baseline,
     tweakedWinPct: basisPct,
@@ -168,7 +168,7 @@ export function buildAnalystReport(
     headline: userWon
       ? `${userTeam.meta.name} out-executed the conditions to take the win`
       : `${userTeam.meta.name} fell short — here is what swung the chase`,
-    summary: `Scored on ${config.scoreBasis === 'CURRENT_FORM' ? 'Current Form' : 'All-Time (2006–present)'} ratings in ${config.format} (${config.difficulty}) on a ${config.condition.pitchName} with ${config.condition.weatherName}.`,
+    summary: `Scored on ${config.scoreBasis === 'CURRENT_FORM' ? 'Current Form' : 'All-Time'} ratings in ${config.format} (${config.difficulty}) on a ${config.condition.pitchName} with ${config.condition.weatherName}.`,
     strengths,
     leaks,
     positionWarnings,

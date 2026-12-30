@@ -6,16 +6,15 @@ export function AboutPage() {
   return (
     <main id="main" className="min-h-screen bg-transparent py-10 px-4 sm:px-6">
       <div className="mx-auto max-w-5xl space-y-6">
-        {/* Hero Header */}
         <div className="war-panel chamfer p-6 sm:p-8 text-center space-y-3">
           <div className="flex justify-center">
             <CricketLogo size={64} className="drop-shadow-lg" />
           </div>
-          <span className="inline-flex items-center gap-2 px-3 py-1 bg-turf-soft border border-turf/40 text-turf-bright font-display text-xs font-bold uppercase tracking-widest chamfer-sm">
+          <span className="inline-flex items-center gap-2 px-3 py-1 bg-war-elevated border border-gold/50 text-gold font-display text-xs font-bold uppercase tracking-widest chamfer-sm">
             <Code2 className="h-4 w-4" /> About Chase It
           </span>
           <h1 className="font-display text-4xl sm:text-5xl font-bold uppercase text-text-primary">
-            CHASE <span className="text-turf">IT</span>
+            CHASE <span className="text-gold">IT</span>
           </h1>
           <div className="inline-block bg-war border border-gold/50 px-5 py-2.5 chamfer-sm mt-2">
             <p className="font-mono text-base sm:text-lg font-bold text-gold">
@@ -23,57 +22,55 @@ export function AboutPage() {
             </p>
           </div>
           <p className="text-sm text-text-muted max-w-2xl mx-auto pt-2 leading-relaxed">
-            A tactical cricket draft, lineup strategy, and live scoreboard simulation game spanning <strong>2006–present</strong>. Build balanced squads across <strong>T20, ODI, Test & IPL</strong>, play in iconic Indian stadiums, compete in 10-team <strong>70-match Round-Robin</strong> tournaments, and dissect every decision with an AI Analyst & Monte Carlo What-If Lab.
+            A minimal, tactical cricket draft, lineup strategy, and live scoreboard simulator. Build balanced squads across <strong>T20, ODI, Test & IPL</strong>, battle in authentic Indian stadiums, run 10-team <strong>70-match Round-Robin</strong> tournaments, and optimize every slot inside the <strong>Analyst Lab</strong>.
           </p>
         </div>
 
-        {/* Core Pillars */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="war-panel chamfer-sm p-5 space-y-2">
             <Globe className="h-5 w-5 text-gold" />
-            <h2 className="font-display text-sm font-bold uppercase">138 Players · 10+ Per Country</h2>
+            <h2 className="font-display text-sm font-bold uppercase">138 Players · Top + Random Draft</h2>
             <p className="text-xs text-text-muted leading-relaxed">
-              Every country spin scrolls automatically and reveals 10–15 players from that nation (9 countries including India, Australia, England, South Africa, West Indies, Sri Lanka, New Zealand, Afghanistan & Pakistan) with instant 4-format records popups, uncapped stars, and a <strong>120 Cr</strong> credits budget with remove & refund.
+              Every country scroll pins the nation’s top stars up top and fills the rest randomly (10–15 players per spin) with instant 4-format records popups, uncapped talent, and a <strong>120 Cr</strong> credits budget with remove & refund.
             </p>
           </div>
           <div className="war-panel chamfer-sm p-5 space-y-2">
-            <Users className="h-5 w-5 text-cyan" />
+            <Users className="h-5 w-5 text-gold" />
             <h2 className="font-display text-sm font-bold uppercase">Free-Pick 10-Team Room</h2>
             <p className="text-xs text-text-muted leading-relaxed">
-              Pick or switch any unclaimed team freely (no FIFO), let the host kick seats back to <strong>AI</strong>, lock teams via <strong>Confirm Teams</strong> before drafting, and simulate a full <strong>14 matches per team (70 league matches)</strong> Round-Robin crowned with the Final Trophy.
+              Pick or switch any unclaimed team freely (no FIFO), let the host kick seats back to <strong>AI</strong>, lock teams via <strong>Confirm Teams</strong>, and play a full <strong>14 matches per team (70 league matches)</strong> Round-Robin crowned with the Final Trophy.
             </p>
           </div>
           <div className="war-panel chamfer-sm p-5 space-y-2">
-            <Activity className="h-5 w-5 text-turf-bright" />
-            <h2 className="font-display text-sm font-bold uppercase">Live Broadcast & Drag-Drop</h2>
+            <Activity className="h-5 w-5 text-gold" />
+            <h2 className="font-display text-sm font-bold uppercase">Live Broadcast & Team Top 10</h2>
             <p className="text-xs text-text-muted leading-relaxed">
-              Drag and drop your batting order (12-man <strong>IMP</strong> squad in IPL, 15-man <strong>SUB</strong> squad in T20/ODI/Test), run <strong>Full Match</strong> or <strong>Batting Only</strong> at <strong>4X / 8X / 16X / Skip</strong>, and watch live batting/bowling cards plus Top 10 <strong>Stats Corner</strong> update from Match #1.
+              Drag and drop your batting order (12-man <strong>IMP</strong> squad in IPL, 15-man <strong>SUB</strong> squad in T20/ODI/Test), simulate at <strong>4X / 8X / 16X / Skip</strong>, and inspect both <strong>Whole Tournament Top 10</strong> and <strong>Team Top 10</strong> stats with your team highlighted.
             </p>
           </div>
           <div className="war-panel chamfer-sm p-5 space-y-2">
             <Trophy className="h-5 w-5 text-gold" />
-            <h2 className="font-display text-sm font-bold uppercase">3D Human Jersey Mascots</h2>
+            <h2 className="font-display text-sm font-bold uppercase">3D Cartoon Cricket Mascots</h2>
             <p className="text-xs text-text-muted leading-relaxed">
-              Interactive Three.js human cricketers wearing each franchise's jersey, cricket cap, pads, gloves, and willow bat — performing unique victory celebrations on wins and dramatic heartbreak emotes on losses.
+              Interactive helmeted cartoon cricketers wearing each franchise’s team colors, batting pads, gloves, red match ball, and willow bat — performing victory dances on wins and heartbreak emotes on losses.
             </p>
           </div>
           <div className="war-panel chamfer-sm p-5 space-y-2">
-            <Cpu className="h-5 w-5 text-cyan" />
-            <h2 className="font-display text-sm font-bold uppercase">Gemini AI & What-If Lab</h2>
+            <Cpu className="h-5 w-5 text-gold" />
+            <h2 className="font-display text-sm font-bold uppercase">Analyst Lab & What-If</h2>
             <p className="text-xs text-text-muted leading-relaxed">
-              Every match ends with 140-run Monte Carlo counterfactual simulations testing batting order, intent, bowling plan, and <strong>Current Form vs. All-Time</strong> shifts — paired with an optional Gemini API grader stored only in your browser.
+              Open the <strong>Analyst Lab</strong> after any match to see your grade, exactly where every player should bat, their true role, recommended swaps, and 140-run counterfactual What-If simulations.
             </p>
           </div>
           <div className="war-panel chamfer-sm p-5 space-y-2">
-            <ShieldCheck className="h-5 w-5 text-turf-bright" />
+            <ShieldCheck className="h-5 w-5 text-gold" />
             <h2 className="font-display text-sm font-bold uppercase">Strict Mode Rules</h2>
             <p className="text-xs text-text-muted leading-relaxed">
-              IPL enforces max <strong>4 overseas</strong> players (after 4/4, the scrolling reel always lands on India). T20, ODI & Test have no overseas cap and use custom team names. Your drafted players never appear on AI teams.
+              IPL enforces max <strong>4 overseas</strong> players (after 4/4, the scrolling reel lands on India). T20, ODI & Test have no overseas cap and use custom team names. Your drafted players never appear on AI teams.
             </p>
           </div>
         </div>
 
-        {/* 10 Indian Stadiums */}
         <div className="war-panel chamfer p-6 space-y-3">
           <h2 className="font-display text-lg font-bold uppercase text-text-primary flex items-center gap-2">
             <MapPin className="h-5 w-5 text-gold" />
@@ -83,19 +80,18 @@ export function AboutPage() {
             {INDIA_STADIUMS.map((s) => (
               <div key={s.id} className="bg-war border border-war-border p-2.5 chamfer-sm">
                 <p className="font-display text-xs font-bold text-text-primary truncate">{s.name}</p>
-                <p className="text-[10px] text-turf-bright">{s.city}</p>
+                <p className="text-[10px] text-gold">{s.city}</p>
               </div>
             ))}
           </div>
         </div>
 
-        {/* 15 IPL Franchises */}
         <div className="war-panel chamfer p-6 space-y-4">
           <h2 className="font-display text-lg font-bold uppercase text-text-primary">
             All {ALL_IPL_TEAMS.length} IPL Franchises (IPL Mode Only)
           </h2>
           <div>
-            <p className="text-[11px] font-display uppercase tracking-widest text-turf-bright mb-2">
+            <p className="text-[11px] font-display uppercase tracking-widest text-gold mb-2">
               Current 10 Teams
             </p>
             <div className="flex flex-wrap gap-2">
@@ -111,7 +107,7 @@ export function AboutPage() {
             </div>
           </div>
           <div>
-            <p className="text-[11px] font-display uppercase tracking-widest text-gold mb-2">
+            <p className="text-[11px] font-display uppercase tracking-widest text-text-muted mb-2">
               Classic & Removed Teams ({CLASSIC_IPL_TEAMS.length})
             </p>
             <div className="flex flex-wrap gap-2">

@@ -160,11 +160,11 @@ export function PlayerRecordsPopup({
             </div>
           </div>
 
-          {/* 4-Format Career Records (2006–present) */}
+          {/* 4-Format Career Records */}
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h3 className="font-display text-sm font-bold uppercase tracking-wider text-gold">
-                Career Records (2006–Present) — T20 · ODI · Test · IPL
+                Career Records — T20 · ODI · Test · IPL
               </h3>
               <div className="flex gap-1.5">
                 {(['ALL', ...FORMATS] as const).map((tab) => (
