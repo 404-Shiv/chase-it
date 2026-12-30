@@ -1,0 +1,156 @@
+@import "tailwindcss";
+
+@theme {
+  /* === CRICKET STADIUM BROADCAST PALETTE === */
+  --color-war: #071310;
+  --color-war-card: #0c1f1a;
+  --color-war-elevated: #122d26;
+  --color-war-border: #1f4a3d;
+
+  --color-text-primary: #f4f7f5;
+  --color-text-muted: #9eb3a8;
+
+  --color-turf: #19c37d;
+  --color-turf-bright: #3ce69f;
+  --color-turf-soft: #0e3829;
+
+  --color-gold: #f0b429;
+  --color-gold-bright: #ffd059;
+
+  --color-cherry: #d93829;
+  --color-cherry-soft: #3a1715;
+
+  --color-cyan: #38bdf8;
+  --color-cyan-soft: #0e2a38;
+
+  /* === TYPOGRAPHY === */
+  --font-display: "Chakra Petch", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+/* Custom red leather cricket ball cursor with stitched white seam */
+html,
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-war);
+  color: var(--color-text-primary);
+  scroll-behavior: smooth;
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='14' cy='14' r='11' fill='%23c82820' stroke='%23ffffff' stroke-width='1.5'/><path d='M7 8 Q14 14 7 20' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-dasharray='2 1.8'/><path d='M21 8 Q14 14 21 20' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-dasharray='2 1.8'/><circle cx='10.5' cy='9.5' r='2.2' fill='%23ff8877' opacity='0.5'/></svg>") 14 14, auto;
+}
+
+/* Crisp glowing amber cricket ball pointer for interactive elements */
+button:not(:disabled),
+a,
+select,
+[draggable="true"] {
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='14' cy='14' r='11' fill='%23f0b429' stroke='%23071310' stroke-width='1.6'/><path d='M7 8 Q14 14 7 20' fill='none' stroke='%23071310' stroke-width='1.6' stroke-dasharray='2 1.8'/><path d='M21 8 Q14 14 21 20' fill='none' stroke='%23071310' stroke-width='1.6' stroke-dasharray='2 1.8'/></svg>") 14 14, pointer;
+}
+
+/* Live atmospheric cricket stadium backdrop across the entire game */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background-image: url("/images/stadium.jpg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0.34;
+  pointer-events: none;
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(240, 180, 41, 0.12), transparent 45%),
+    radial-gradient(circle at 50% 100%, rgba(25, 195, 125, 0.14), transparent 52%),
+    linear-gradient(180deg, rgba(7, 19, 16, 0.82) 0%, rgba(7, 19, 16, 0.72) 50%, rgba(7, 19, 16, 0.9) 100%);
+  pointer-events: none;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.war-panel {
+  background:
+    radial-gradient(circle at 12% 0%, rgba(25, 195, 125, 0.1), transparent 45%),
+    radial-gradient(circle at 88% 100%, rgba(240, 180, 41, 0.08), transparent 48%),
+    rgba(12, 31, 26, 0.86);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(31, 74, 61, 0.9);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+}
+
+.chamfer {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 12px) 0,
+    100% 12px,
+    100% 100%,
+    12px 100%,
+    0 calc(100% - 12px)
+  );
+}
+
+.chamfer-sm {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 8px) 0,
+    100% 8px,
+    100% 100%,
+    8px 100%,
+    0 calc(100% - 8px)
+  );
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+.thin-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(25, 195, 125, 0.35);
+  border-radius: 999px;
+}
+
+/* Mobile touch friendliness & zero horizontal overflow */
+html,
+body {
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+select,
+input {
+  touch-action: manipulation;
+}
+
+@media (max-width: 640px) {
+  body::before {
+    background-attachment: scroll;
+    opacity: 0.28;
+  }
+  .war-panel {
+    backdrop-filter: blur(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
