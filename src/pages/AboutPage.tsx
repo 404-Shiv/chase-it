@@ -22,7 +22,7 @@ export function AboutPage() {
             </p>
           </div>
           <p className="text-sm text-text-muted max-w-2xl mx-auto pt-2 leading-relaxed">
-            A minimal, tactical cricket draft, lineup strategy, and live scoreboard simulator. Build balanced squads across <strong>T20, ODI, Test & IPL</strong>, battle in authentic Indian stadiums, run 10-team <strong>70-match Round-Robin</strong> tournaments, and optimize every slot inside the <strong>Analyst Lab</strong>.
+            A light, daylight tactical cricket draft, lineup strategy, and live scoreboard simulator. Build balanced squads across <strong>T20, ODI, 5-Day Test & IPL</strong>, battle in authentic Indian stadiums, run 10-team <strong>70-match Round-Robin</strong> tournaments, and optimize every slot inside the <strong>Analyst Lab</strong>.
           </p>
         </div>
 
@@ -66,7 +66,7 @@ export function AboutPage() {
             <ShieldCheck className="h-5 w-5 text-gold" />
             <h2 className="font-display text-sm font-bold uppercase">Strict Mode Rules</h2>
             <p className="text-xs text-text-muted leading-relaxed">
-              IPL enforces max <strong>4 overseas</strong> players (after 4/4, the scrolling reel lands on India). T20, ODI & Test have no overseas cap and use custom team names. Your drafted players never appear on AI teams.
+              IPL enforces max <strong>4 overseas</strong> players (after 4/4, the scrolling reel lands on India). <strong>Test matches</strong> play <strong>5 full days, 4 innings</strong> with declarations (<code>d</code>), pitch wear, and MCC Law 14 <strong>Follow-On (f/o)</strong>. T20/ODI/Test use custom team names.
             </p>
           </div>
         </div>

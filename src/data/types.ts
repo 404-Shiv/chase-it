@@ -186,6 +186,7 @@ export interface TeamSetup {
 export interface MatchBallEvent {
   innings: number
   day?: number
+  session?: 'Morning' | 'Afternoon' | 'Evening'
   over: number
   ball: number
   batterId: string
@@ -200,6 +201,8 @@ export interface MatchBallEvent {
   scoreText: string
   commentary: string
   winProbAfter: number // 0-100 for Team B (chaser) or Team 1
+  declared?: boolean
+  followOn?: boolean
 }
 
 export interface BatterLine {
@@ -226,12 +229,17 @@ export interface BowlerLine {
 export interface InningsSummary {
   teamId: string
   teamName: string
+  inningsNumber?: number
   runs: number
   wickets: number
   balls: number
   oversText: string
   fours: number
   sixes: number
+  declared?: boolean
+  isFollowOn?: boolean
+  dayStart?: number
+  dayEnd?: number
   phaseRuns: { powerplay: number; middle: number; death: number }
   battingCard: BatterLine[]
   bowlingCard: BowlerLine[]
@@ -254,6 +262,8 @@ export interface MatchSimulationResult {
   turningPoints: Array<{ label: string; detail: string; swing: number }>
   playerOfMatch: string
   isTestDraw?: boolean
+  followOnEnforced?: boolean
+  daysPlayed?: number
 }
 
 export interface RoundRobinStanding {

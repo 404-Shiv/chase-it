@@ -10,15 +10,15 @@ interface CountryRouletteProps {
 }
 
 const COUNTRY_BADGE: Record<string, { code: string; color: string }> = {
-  India: { code: 'IND', color: '#19C37D' },
-  Australia: { code: 'AUS', color: '#F5C400' },
-  England: { code: 'ENG', color: '#38BDF8' },
-  'South Africa': { code: 'RSA', color: '#22C55E' },
-  'West Indies': { code: 'WI', color: '#B91C1C' },
-  'New Zealand': { code: 'NZ', color: '#94A3B8' },
-  'Sri Lanka': { code: 'SL', color: '#2563EB' },
-  Afghanistan: { code: 'AFG', color: '#06B6D4' },
-  Pakistan: { code: 'PAK', color: '#15803D' },
+  India: { code: 'IND', color: '#C82560' },
+  Australia: { code: 'AUS', color: '#D49A2A' },
+  England: { code: 'ENG', color: '#9E3228' },
+  'South Africa': { code: 'RSA', color: '#4E7A38' },
+  'West Indies': { code: 'WI', color: '#7D2036' },
+  'New Zealand': { code: 'NZ', color: '#1E1916' },
+  'Sri Lanka': { code: 'SL', color: '#A65B2B' },
+  Afghanistan: { code: 'AFG', color: '#B04A6E' },
+  Pakistan: { code: 'PAK', color: '#3F6A34' },
 }
 
 export function CountryRoulette({
