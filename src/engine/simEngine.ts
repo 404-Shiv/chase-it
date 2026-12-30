@@ -27,19 +27,80 @@ function getSessionForBall(matchBallIndex: number): 'Morning' | 'Afternoon' | 'E
 }
 
 function selectBowlers(team: TeamSetup, config: GameConfig): Player[] {
+  const fmt = config.format
   const ranked = [...team.xi].sort((a, b) => {
     const ta = getActiveTraits(a, config.scoreBasis)
     const tb = getActiveTraits(b, config.scoreBasis)
+    const ra = a.records[fmt]
+    const rb = b.records[fmt]
+    // Weight real format bowling stats (wickets/match + economy control) alongside role & skill
+    const statA =
+      ra.matches > 0 && ra.wickets > 0
+        ? (ra.wickets / ra.matches) * 18 + Math.max(0, (fmt === 'TEST' ? 4.2 : fmt === 'ODI' ? 6.2 : 9.8) - ra.econ) * 3.5
+        : 0
+    const statB =
+      rb.matches > 0 && rb.wickets > 0
+        ? (rb.wickets / rb.matches) * 18 + Math.max(0, (fmt === 'TEST' ? 4.2 : fmt === 'ODI' ? 6.2 : 9.8) - rb.econ) * 3.5
+        : 0
     const sa =
       (a.role === 'BOWL' ? 36 : a.role === 'AR' ? 22 : 0) +
-      Math.max(ta.paceBowling, ta.swingBowling, ta.spinBowling)
+      Math.max(ta.paceBowling, ta.swingBowling, ta.spinBowling) * 0.55 +
+      statA
     const sb =
       (b.role === 'BOWL' ? 36 : b.role === 'AR' ? 22 : 0) +
-      Math.max(tb.paceBowling, tb.swingBowling, tb.spinBowling)
+      Math.max(tb.paceBowling, tb.swingBowling, tb.spinBowling) * 0.55 +
+      statB
     return sb - sa
   })
-  const count = config.format === 'TEST' ? 5 : 6
+  const count = fmt === 'TEST' ? 5 : 6
   return ranked.slice(0, Math.min(count, ranked.length))
+}
+
+/**
+ * Computes direct format-stat modifiers from EACH player's ACTUAL career numbers
+ * (`avg`, `sr`, `econ`, `bowlAvg`, `wickets/match`, `matches`).
+ * Returns multipliers so real stats directly govern runs, boundaries, dots & wickets!
+ */
+function computeStatMods(batter: Player, bowler: Player, format: GameConfig['format']) {
+  const bRec = batter.records[format]
+  const wRec = bowler.records[format]
+  const isTest = format === 'TEST'
+  const isOdi = format === 'ODI'
+
+  // Format baseline real-world averages
+  const refBatAvg = isTest ? 36 : isOdi ? 35 : 27
+  const refBatSr = isTest ? 52 : isOdi ? 88 : 132
+  const refEcon = isTest ? 3.2 : isOdi ? 5.3 : 8.1
+  const refWpm = isTest ? 2.6 : isOdi ? 1.1 : 0.9
+
+  // Dampen tiny sample sizes gently (0 matches falls back to 1.0 neutral)
+  const bSample = bRec.matches >= 10 ? 1 : bRec.matches > 0 ? 0.5 + bRec.matches * 0.05 : 0
+  const wSample = wRec.matches >= 10 && wRec.wickets > 0 ? 1 : wRec.wickets > 0 ? 0.5 + wRec.matches * 0.05 : 0
+
+  // Batter real-stat multipliers: higher real Avg => lower dismissal risk; higher real SR => more 4s/6s
+  const batAvgDiff = bSample > 0 ? clamp((bRec.avg - refBatAvg) / 28, -0.55, 0.65) * bSample : 0
+  const batSrDiff = bSample > 0 ? clamp((bRec.sr - refBatSr) / (isTest ? 30 : isOdi ? 32 : 42), -0.45, 0.6) * bSample : 0
+
+  // Bowler real-stat multipliers: lower real Econ => tighter scoring; higher wkts/match => higher wicket threat
+  const econDiff = wSample > 0 && wRec.econ > 0 ? clamp((refEcon - wRec.econ) / (isTest ? 1.4 : isOdi ? 1.6 : 2.4), -0.5, 0.55) * wSample : 0
+  const wpm = wRec.matches > 0 ? wRec.wickets / wRec.matches : 0
+  const wpmDiff = wSample > 0 ? clamp((wpm - refWpm) / (isTest ? 2.2 : 0.9), -0.4, 0.6) * wSample : 0
+  const bowlAvgDiff =
+    isTest && wSample > 0 && wRec.bowlAvg !== null && wRec.bowlAvg > 0
+      ? clamp((32 - wRec.bowlAvg) / 20, -0.4, 0.5) * wSample
+      : 0
+
+  return {
+    /** Applied to wicket probability (<1 safer batter, >1 more lethal bowler) */
+    wicketMult: clamp(1 - batAvgDiff * 0.34 + wpmDiff * 0.32 + bowlAvgDiff * 0.28, 0.52, 1.75),
+    /** Applied to boundary (4s & 6s) probability */
+    boundaryMult: clamp(1 + batSrDiff * 0.38 + batAvgDiff * 0.14 - econDiff * 0.28, 0.55, 1.75),
+    /** Applied to dot ball probability */
+    dotMult: clamp(1 - batSrDiff * 0.24 - batAvgDiff * 0.1 + econDiff * 0.28, 0.65, 1.45),
+    /** Additive skill bonus directly reflected in effBat / effBowl */
+    batStatShift: (batAvgDiff * 14 + batSrDiff * 12),
+    bowlStatShift: (econDiff * 12 + wpmDiff * 14 + bowlAvgDiff * 10),
+  }
 }
 
 function estimateWinProb(
@@ -201,16 +262,21 @@ function simulateInnings(opts: SimInningsOpts): InningsSummary & { matchBallsAft
     const posFit = evaluateSlotFit(batter, strikerIdx + 1, config.format)
 
     const isSpin = bowler.bowlingType === 'SPIN'
+    // Direct player career stats (Avg, SR, Economy, Wickets/Match, Test Bowl Avg) drive every ball!
+    const statMods = computeStatMods(batter, bowler, config.format)
+
     const effBat =
       (isSpin ? batTraits.batVsSpin * 0.62 : batTraits.batVsPace * 0.62) +
       (isTest ? batTraits.patience * 0.34 + batTraits.powerHitting * 0.04 : phase === 'death' ? batTraits.powerHitting * 0.34 + batTraits.patience * 0.04 : batTraits.powerHitting * 0.24 + batTraits.patience * 0.14) +
       posFit.bonus +
-      diffBatShift
+      diffBatShift +
+      statMods.batStatShift
 
-    const effBowl = isSpin
+    const effBowl = (isSpin
       ? bowlTraits.spinBowling * cond.spinMult * dayWear * (mod?.spinBoost ?? 1)
       : (bowlTraits.paceBowling * 0.55 * cond.paceMult + bowlTraits.swingBowling * 0.45 * cond.swingMult * (mod?.swingBoost ?? 1)) *
-        (phase === 'powerplay' || (isTest && day === 1 && session === 'Morning') ? 1.07 : 1.0)
+        (phase === 'powerplay' || (isTest && day === 1 && session === 'Morning') ? 1.07 : 1.0)) +
+      statMods.bowlStatShift
 
     const delta = (effBat - effBowl) / 38
 
@@ -240,13 +306,13 @@ function simulateInnings(opts: SimInningsOpts): InningsSummary & { matchBallsAft
 
     const deathDiff = phase === 'death' ? cond.deathDifficulty : 1
     const wProb = clamp(
-      wBase * (1.06 - delta * 0.32) * bowlStrike * intentRisk * chaseRisk * (mod?.wicketRiskMult ?? 1) * (isTest ? Math.pow(dayWear, 0.85) : 1) / Math.pow(cond.batMult, 0.45),
+      wBase * (1.06 - delta * 0.32) * statMods.wicketMult * bowlStrike * intentRisk * chaseRisk * (mod?.wicketRiskMult ?? 1) * (isTest ? Math.pow(dayWear, 0.85) : 1) / Math.pow(cond.batMult, 0.45),
       0.008,
       0.16,
     )
-    const fourProb = clamp(fourBase * (1 + delta * 0.42) * cond.batMult * intentAttack * bowlLeak * chaseBoost / Math.pow(deathDiff, 0.3), 0.025, 0.32)
-    const sixProb = clamp(sixBase * (1 + delta * 0.55) * cond.batMult * intentAttack * bowlLeak * chaseBoost / Math.pow(deathDiff, 0.45), 0.003, 0.24)
-    const dotProb = clamp(dotBase * (1 - delta * 0.26) / Math.pow(cond.batMult, 0.3), 0.14, 0.82)
+    const fourProb = clamp(fourBase * (1 + delta * 0.42) * statMods.boundaryMult * cond.batMult * intentAttack * bowlLeak * chaseBoost / Math.pow(deathDiff, 0.3), 0.025, 0.34)
+    const sixProb = clamp(sixBase * (1 + delta * 0.55) * statMods.boundaryMult * cond.batMult * intentAttack * bowlLeak * chaseBoost / Math.pow(deathDiff, 0.45), 0.003, 0.26)
+    const dotProb = clamp(dotBase * (1 - delta * 0.26) * statMods.dotMult / Math.pow(cond.batMult, 0.3), 0.14, 0.82)
     const twoProb = isTest ? 0.048 : 0.085
     const oneProb = isTest ? 0.155 : 0.36
 
@@ -469,6 +535,9 @@ export function simulateMatch(
   const rng = createRng(seed)
   const isTest = config.format === 'TEST'
 
+  const followOnThreshold = config.settings?.followOnThreshold === undefined ? 200 : config.settings.followOnThreshold
+  const autoDeclare = config.settings?.autoDeclareTest ?? true
+
   if (isTest && !fixedTarget) {
     // === AUTHENTIC 5-DAY, 4-INNINGS TEST MATCH ===
     let matchClock = 0
@@ -484,8 +553,10 @@ export function simulateMatch(
       matchBallsBefore: matchClock,
       captureLog,
       maxBallsOverride: 155 * 6,
-      shouldDeclare: ({ runs, wickets, inningsBalls }) =>
-        (runs >= 480 && wickets >= 6) || (runs >= 540) || (inningsBalls >= 138 * 6 && runs >= 410),
+      shouldDeclare: autoDeclare
+        ? ({ runs, wickets, inningsBalls }) =>
+            (runs >= 480 && wickets >= 6) || (runs >= 540) || (inningsBalls >= 138 * 6 && runs >= 410)
+        : undefined,
     })
     matchClock = inn1.matchBallsAfter
 
@@ -501,16 +572,22 @@ export function simulateMatch(
       matchBallsBefore: matchClock,
       captureLog,
       maxBallsOverride: Math.min(remainingAfter1, 155 * 6),
-      shouldDeclare: ({ runs, wickets, inningsBalls }) =>
-        (runs >= inn1.runs + 180 && wickets >= 6) || (runs >= 520) || (inningsBalls >= 135 * 6 && runs >= inn1.runs + 60),
+      shouldDeclare: autoDeclare
+        ? ({ runs, wickets, inningsBalls }) =>
+            (runs >= inn1.runs + 180 && wickets >= 6) || (runs >= 520) || (inningsBalls >= 135 * 6 && runs >= inn1.runs + 60)
+        : undefined,
     })
     matchClock = inn2.matchBallsAfter
 
     const leadAfter2 = inn1.runs - inn2.runs
     const remainingAfter2 = Math.max(0, TEST_MAX_BALLS - matchClock)
 
-    // MCC Law 14 Follow-On (f/o): Lead >= 200 after 1st innings AND >= 100 overs remain!
-    const followOnEnforced = leadAfter2 >= 200 && remainingAfter2 >= 100 * 6 && inn2.wickets === 10
+    // MCC Law 14 Follow-On (f/o): configurable threshold (default 200; null disables follow-on)
+    const followOnEnforced =
+      followOnThreshold !== null &&
+      leadAfter2 >= followOnThreshold &&
+      remainingAfter2 >= 100 * 6 &&
+      inn2.wickets === 10
 
     const inningsList: InningsSummary[] = [inn1, inn2]
     let winnerId: string | 'DRAW' | 'TIE' = 'DRAW'
@@ -605,14 +682,16 @@ export function simulateMatch(
         matchBallsBefore: matchClock,
         captureLog,
         maxBallsOverride: Math.min(remainingAfter2, 125 * 6),
-        shouldDeclare: ({ runs, remainingMatchBalls }) => {
-          const lead = inn1.runs + runs - inn2.runs
-          // Classic Test declaration leaving ~70-115 overs on Day 4/5!
-          if (remainingMatchBalls <= 115 * 6 && lead >= 310) return true
-          if (remainingMatchBalls <= 82 * 6 && lead >= 240) return true
-          if (lead >= 430) return true
-          return false
-        },
+        shouldDeclare: autoDeclare
+          ? ({ runs, remainingMatchBalls }) => {
+              const lead = inn1.runs + runs - inn2.runs
+              // Classic Test declaration leaving ~70-115 overs on Day 4/5!
+              if (remainingMatchBalls <= 115 * 6 && lead >= 310) return true
+              if (remainingMatchBalls <= 82 * 6 && lead >= 240) return true
+              if (lead >= 430) return true
+              return false
+            }
+          : undefined,
       })
       matchClock = inn3.matchBallsAfter
       inningsList.push(inn3)
