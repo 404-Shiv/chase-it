@@ -150,22 +150,31 @@ export function runRoundRobinTournament(
     })
   }
 
-  // Build EXACTLY 14 matches per team (70 matches total for 10 teams):
-  // 1. Full single round-robin (45 matches => 9 per team)
+  // Build balanced round-robin fixtures for ANY team count N (2–10, NO hardcoded 10-team crash!):
+  // - 10 teams => EXACTLY 14 matches/team (70 league matches total)
+  // - 2–9 teams (e.g. 6 humans with No AI) => Double round-robin N*(N-1) matches (6 teams => 30 matches, 10 each!)
   const fixtures: Array<[number, number]> = []
   for (let i = 0; i < teams.length; i++) {
     for (let j = i + 1; j < teams.length; j++) {
       fixtures.push([i, j])
     }
   }
-  // 2. Add 25 balanced return fixtures (5 extra per team => 14 matches each!)
-  // Circulant graph on 10 vertices with offsets {1, 2} (20 edges) + opposite diameter {5} (5 edges)
-  for (let i = 0; i < teams.length; i++) {
-    fixtures.push([(i + 1) % teams.length, i])
-    fixtures.push([(i + 2) % teams.length, i])
-  }
-  for (let i = 0; i < 5; i++) {
-    fixtures.push([i + 5, i])
+  if (teams.length === 10) {
+    // 2. Add 25 balanced return fixtures (5 extra per team => 14 matches each!)
+    for (let i = 0; i < teams.length; i++) {
+      fixtures.push([(i + 1) % teams.length, i])
+      fixtures.push([(i + 2) % teams.length, i])
+    }
+    for (let i = 0; i < 5; i++) {
+      fixtures.push([i + 5, i])
+    }
+  } else {
+    // Return leg for every pair => perfectly balanced home-and-away double round-robin!
+    for (let i = 0; i < teams.length; i++) {
+      for (let j = i + 1; j < teams.length; j++) {
+        fixtures.push([j, i])
+      }
+    }
   }
 
   let matchIdx = 0
