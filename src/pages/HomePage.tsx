@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Play, Shuffle, Users, ArrowUp, ArrowDown, FileBarChart2, Sparkles,
-  Trophy, AlertTriangle, RotateCcw, ChevronRight, Cpu, X, GripVertical, KeyRound,
+  Trophy, AlertTriangle, RotateCcw, Cpu, X, GripVertical,
 } from 'lucide-react'
 import {
   ALL_IPL_TEAMS,
@@ -53,8 +53,7 @@ import { CountryRoulette } from '../components/CountryRoulette'
 import { LiveScoreboardSim } from '../components/LiveScoreboardSim'
 import { MatchScorecard } from '../components/MatchScorecard'
 import { StatsCorner } from '../components/StatsCorner'
-import { computeStatsCorner } from '../engine/roomEngine'
-import { assessGradeWithGemini, getSavedGeminiKey, saveGeminiKey, type GeminiAssessment } from '../engine/geminiAnalyst'
+import { AnalystLabModal } from '../components/AnalystLabModal'
 
 type Stage = 'SETUP' | 'DRAFT' | 'TACTICS' | 'SIMULATING' | 'RESULT' | 'SOLO_PLAYING' | 'SOLO_TOURNAMENT'
 
@@ -98,11 +97,8 @@ export function HomePage() {
   const [dragIdx, setDragIdx] = useState<number | null>(null)
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null)
 
-  // Gemini API Grade Assessor state
-  const [geminiKey, setGeminiKey] = useState<string>(() => getSavedGeminiKey())
-  const [geminiLoading, setGeminiLoading] = useState(false)
-  const [geminiError, setGeminiError] = useState<string | null>(null)
-  const [geminiResult, setGeminiResult] = useState<GeminiAssessment | null>(null)
+  // Analyst Lab modal toggle (uses backend AI silently — NO API key UI exposed!)
+  const [analystOpen, setAnalystOpen] = useState(false)
 
   // Instant Player Records Popup
   const [popupPlayer, setPopupPlayer] = useState<Player | null>(null)
@@ -276,29 +272,6 @@ export function HomePage() {
     swapSlots(index, index + dir)
   }
 
-  async function runGeminiAssessment(
-    targetCfg = activeConfig,
-    targetMatch = matchResult,
-    targetReport = report,
-    targetOpp = opponentTeam,
-    overrideKey = geminiKey,
-  ) {
-    if (!targetCfg || !targetMatch || !targetReport || !overrideKey.trim()) return
-    saveGeminiKey(overrideKey)
-    setGeminiLoading(true)
-    setGeminiError(null)
-    try {
-      const userTeam: TeamSetup = { meta: userTeamMeta, xi: pickedXI.slice(0, 11), intent, bowlPlan }
-      void targetOpp
-      const assessed = await assessGradeWithGemini(overrideKey, userTeam, targetMatch, targetCfg, targetReport)
-      setGeminiResult(assessed)
-    } catch (err) {
-      setGeminiError(err instanceof Error ? err.message : 'Failed to call Gemini API')
-    } finally {
-      setGeminiLoading(false)
-    }
-  }
-
   function runChaseSimulation() {
     if (!activeConfig) return
     const userTeam: TeamSetup = {
@@ -372,8 +345,7 @@ export function HomePage() {
     )
     setMatchResult(sim)
     setReport(buildAnalystReport(userTeam, oppTeam, sim, activeConfig))
-    setGeminiResult(null)
-    setGeminiError(null)
+    setAnalystOpen(false)
     setStage('SIMULATING')
   }
 
@@ -393,7 +365,7 @@ export function HomePage() {
                 <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-turf-soft border border-turf/50 text-turf-bright font-display text-xs font-bold uppercase tracking-widest">
                   <span className="h-2 w-2 rounded-full bg-cherry animate-pulse" />
                   <Sparkles className="h-3.5 w-3.5 text-gold" />
-                  Indian Stadium Broadcast · 2006–Present
+                  Indian Stadium Broadcast · Live Cricket
                 </span>
                 <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl font-extrabold uppercase tracking-tight leading-[0.94] text-text-primary">
                   CHASE <span className="text-turf">IT</span>.<br />
@@ -595,7 +567,7 @@ export function HomePage() {
                       }`}
                     >
                       <p className="font-display text-xs font-bold uppercase">Current Form</p>
-                      <p className="text-[10px] text-text-muted">2023–present</p>
+                      <p className="text-[10px] text-text-muted">Recent seasons</p>
                     </button>
                     <button
                       type="button"
@@ -605,7 +577,7 @@ export function HomePage() {
                       }`}
                     >
                       <p className="font-display text-xs font-bold uppercase">All-Time</p>
-                      <p className="text-[10px] text-text-muted">2006–present</p>
+                      <p className="text-[10px] text-text-muted">Career peak</p>
                     </button>
                   </div>
                 </div>
@@ -1107,9 +1079,6 @@ export function HomePage() {
             matchLabel="Solo Match"
             onComplete={() => {
               setStage('RESULT')
-              if (geminiKey.trim()) {
-                void runGeminiAssessment(activeConfig, matchResult, report, opponentTeam, geminiKey)
-              }
             }}
           />
         )}
@@ -1165,9 +1134,10 @@ export function HomePage() {
               {prevMatch && <MatchScorecard match={prevMatch} compact />}
 
               <StatsCorner
-                stats={computeStatsCorner(completedSoFar)}
-                matchesCompleted={completedSoFar.length}
+                matches={completedSoFar}
                 totalMatches={soloTournament.matches.length}
+                highlightTeamNames={[userTeamMeta.name]}
+                allTeamNames={soloTournament.standings.map((s) => s.teamName)}
               />
             </div>
           )
@@ -1178,7 +1148,7 @@ export function HomePage() {
           <div className="space-y-6">
             <div className="war-panel chamfer p-6 sm:p-8 border-gold/60 text-center space-y-2">
               <span className="inline-flex items-center gap-2 px-3 py-1 bg-gold text-war font-display text-xs font-bold uppercase tracking-widest chamfer-sm">
-                <Trophy className="h-4 w-4" /> Solo Tournament Trophy · 10-Team Round-Robin (45 Matches)
+                <Trophy className="h-4 w-4" /> Solo Tournament Trophy · 10-Team Round-Robin (70 Matches)
               </span>
               <h1 className="font-display text-4xl sm:text-5xl font-bold uppercase mt-2">
                 {soloTournament.champion.teamName}
@@ -1244,9 +1214,13 @@ export function HomePage() {
                 </thead>
                 <tbody>
                   {soloTournament.standings.map((r, i) => (
-                    <tr key={r.teamId} className={`border-b border-war-border/60 last:border-0 ${i === 0 ? 'bg-gold/10' : r.isHuman ? 'bg-turf-soft/60' : ''}`}>
+                    <tr key={r.teamId} className={`border-b border-war-border/60 last:border-0 ${r.isHuman ? 'bg-gold/22 ring-1 ring-inset ring-gold' : i === 0 ? 'bg-war-elevated/80' : ''}`}>
                       <td className="py-2.5 pr-3 font-display font-bold">{i === 0 ? '🏆 1' : i + 1}</td>
-                      <td className="py-2.5 pr-4 font-display font-bold">{r.teamName} <span className="text-[10px] text-text-muted font-normal">({r.isHuman ? r.managerName : 'AI'})</span></td>
+                      <td className="py-2.5 pr-4 font-display font-bold">
+                        {r.teamName}{' '}
+                        {r.isHuman && <span className="ml-1 px-1.5 py-0.5 bg-gold text-war text-[9px] uppercase rounded">Your Team</span>}
+                        <span className="ml-1 text-[10px] text-text-muted font-normal">({r.isHuman ? r.managerName : 'AI'})</span>
+                      </td>
                       <td className="py-2.5 px-2 text-center tabular-nums">{r.played}</td>
                       <td className="py-2.5 px-2 text-center tabular-nums text-turf-bright">{r.won}</td>
                       <td className="py-2.5 px-2 text-center tabular-nums text-cherry">{r.lost}</td>
@@ -1258,9 +1232,10 @@ export function HomePage() {
               </table>
             </div>
             <StatsCorner
-              stats={computeStatsCorner(soloTournament.matches)}
-              matchesCompleted={soloTournament.matches.length}
+              matches={soloTournament.matches}
               totalMatches={soloTournament.matches.length}
+              highlightTeamNames={[userTeamMeta.name]}
+              allTeamNames={soloTournament.standings.map((s) => s.teamName)}
             />
           </div>
         )}
@@ -1320,125 +1295,56 @@ export function HomePage() {
             <WinProbChart series={matchResult.winProbSeries} teamBName={userTeamMeta.name} />
             <MatchScorecard match={matchResult} />
 
-            <section className="war-panel chamfer p-6 space-y-5">
+            <section className="war-panel chamfer p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-war-border">
                 <div>
-                  <p className="font-display text-xs font-bold uppercase tracking-widest text-turf-bright flex items-center gap-1.5">
-                    <Cpu className="h-4 w-4" /> AI Analyst
+                  <p className="font-display text-xs font-bold uppercase tracking-widest text-gold flex items-center gap-1.5">
+                    <Cpu className="h-4 w-4" /> Match Grade & Lineup Insights
                   </p>
                   <h2 className="font-display text-2xl font-bold uppercase mt-0.5">{report.headline}</h2>
                 </div>
-                <div className="text-center bg-war border border-gold/50 px-5 py-3 chamfer-sm">
-                  <p className="font-display text-3xl font-bold text-gold">{geminiResult?.grade ?? report.grade}</p>
-                  <p className="text-[10px] uppercase text-text-muted">{geminiResult ? 'Gemini Grade' : 'Local Grade'}</p>
-                </div>
-              </div>
-
-              {/* Optional Gemini API Grader Panel */}
-              <div className="bg-war border border-war-border p-4 chamfer-sm space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-display text-xs font-bold uppercase tracking-wider text-cyan flex items-center gap-1.5">
-                    <KeyRound className="h-3.5 w-3.5" />
-                    Gemini API Grade Assessor (Stored only in your browser)
-                  </p>
-                  <a
-                    href="https://aistudio.google.com/apikey"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[11px] font-display text-gold hover:underline"
-                  >
-                    Get free key at Google AI Studio →
-                  </a>
-                </div>
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <input
-                    type="password"
-                    value={geminiKey}
-                    onChange={(e) => setGeminiKey(e.target.value)}
-                    placeholder="Paste your Gemini API key (AIza…)"
-                    className="flex-1 bg-war-card border border-war-border px-3 py-2 text-xs text-text-primary chamfer-sm"
-                  />
+                <div className="flex items-center gap-3">
+                  <div className="text-center bg-war border border-gold px-5 py-2.5 chamfer-sm">
+                    <p className="font-display text-3xl font-bold text-gold leading-none">{report.grade}</p>
+                    <p className="text-[10px] uppercase text-text-muted mt-0.5">Grade</p>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => void runGeminiAssessment()}
-                    disabled={!geminiKey.trim() || geminiLoading}
-                    className="px-4 py-2 bg-cyan text-war font-display text-xs font-bold uppercase chamfer-sm disabled:opacity-40"
+                    onClick={() => setAnalystOpen(true)}
+                    className="inline-flex items-center gap-2 px-5 py-3.5 bg-gold hover:bg-gold-bright text-war font-display text-sm font-bold uppercase tracking-wider chamfer-sm shadow-lg"
                   >
-                    {geminiLoading ? 'Assessing…' : 'Assess Grade with Gemini'}
+                    <Cpu className="h-4 w-4" /> Analyst Lab
                   </button>
                 </div>
-                {geminiError && <p className="text-xs text-cherry">{geminiError}</p>}
-                {geminiResult && (
-                  <div className="bg-turf-soft/50 border border-turf/40 p-3 chamfer-sm text-xs space-y-1.5">
-                    <p className="font-semibold text-turf-bright">Gemini Verdict ({geminiResult.grade}): {geminiResult.verdict}</p>
-                    <p className="text-text-primary/90"><strong>Strengths:</strong> {geminiResult.strengths.join(' · ')}</p>
-                    <p className="text-text-primary/90"><strong>Fixes:</strong> {geminiResult.fixes.join(' · ')}</p>
-                  </div>
-                )}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                 <div className="bg-war border border-war-border p-4 chamfer-sm">
-                  <p className="font-display font-bold uppercase text-turf-bright mb-2">Strengths</p>
+                  <p className="font-display font-bold uppercase text-gold mb-2">Strengths</p>
                   <ul className="space-y-1.5">{report.strengths.map((s) => <li key={s}>• {s}</li>)}</ul>
                 </div>
                 <div className="bg-war border border-war-border p-4 chamfer-sm">
-                  <p className="font-display font-bold uppercase text-cherry mb-2">Leaks</p>
+                  <p className="font-display font-bold uppercase text-text-primary mb-2">Changes Needed</p>
                   <ul className="space-y-1.5">{report.leaks.map((l) => <li key={l}>• {l}</li>)}</ul>
                 </div>
                 <div className="bg-war border border-war-border p-4 chamfer-sm">
                   <p className="font-display font-bold uppercase text-gold mb-2">Turning Points</p>
                   <ul className="space-y-1.5">
                     {report.turningPoints.map((tp, i) => (
-                      <li key={i}><strong className={tp.swing >= 0 ? 'text-turf-bright' : 'text-cherry'}>{tp.label} ({tp.swing >= 0 ? `+${tp.swing}` : tp.swing}%)</strong> — {tp.detail}</li>
+                      <li key={i}><strong className="text-gold">{tp.label} ({tp.swing >= 0 ? `+${tp.swing}` : tp.swing}%)</strong> — {tp.detail}</li>
                     ))}
                   </ul>
                 </div>
               </div>
             </section>
 
-            <section className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-display text-2xl font-bold uppercase">What-If Lab (140 Monte Carlo Runs)</h2>
-                {geminiLoading && (
-                  <span className="text-xs font-display uppercase text-cyan animate-pulse">
-                    Gemini analyzing What-If Lab…
-                  </span>
-                )}
-              </div>
-              {geminiResult && (
-                <div className="war-panel chamfer p-5 border-cyan/50 space-y-2">
-                  <p className="font-display text-xs font-bold uppercase tracking-widest text-cyan flex items-center gap-1.5">
-                    <Cpu className="h-4 w-4" /> Gemini AI What-If Verdict
-                  </p>
-                  <p className="text-sm text-text-primary leading-relaxed">{geminiResult.whatIfSummary}</p>
-                  {geminiResult.whatIfTips.length > 0 && (
-                    <ul className="pt-1 space-y-1 text-xs text-turf-bright">
-                      {geminiResult.whatIfTips.map((tip, i) => (
-                        <li key={i}>• {tip}</li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {report.whatIfs.map((wi) => (
-                  <div key={wi.id} className="war-panel chamfer p-5 space-y-2">
-                    <div className="flex justify-between gap-2">
-                      <h3 className="font-display text-base font-bold uppercase">{wi.title}</h3>
-                      <span className={`px-2 py-0.5 font-display text-xs font-bold chamfer-sm ${wi.deltaPct > 0 ? 'bg-turf text-war' : 'bg-cherry text-white'}`}>
-                        {wi.deltaPct > 0 ? `+${wi.deltaPct}%` : `${wi.deltaPct}%`}
-                      </span>
-                    </div>
-                    <p className="text-xs text-text-muted">{wi.description}</p>
-                    <p className="text-xs font-display font-bold tabular-nums flex items-center gap-2">
-                      <span className="text-text-muted">{wi.baselineWinPct}%</span>
-                      <ChevronRight className="h-3.5 w-3.5 text-text-muted" />
-                      <span className="text-turf-bright">{wi.tweakedWinPct}%</span>
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </section>
+            <AnalystLabModal
+              open={analystOpen}
+              onClose={() => setAnalystOpen(false)}
+              userTeam={{ meta: userTeamMeta, xi: pickedXI.slice(0, 11), intent, bowlPlan }}
+              match={matchResult}
+              config={activeConfig}
+              report={report}
+            />
           </div>
         )}
       </div>
