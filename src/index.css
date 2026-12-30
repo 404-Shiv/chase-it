@@ -1,30 +1,30 @@
 @import "tailwindcss";
 
 @theme {
-  /* === CRICKET STADIUM BROADCAST PALETTE === */
-  --color-war: #071310;
-  --color-war-card: #0c1f1a;
-  --color-war-elevated: #122d26;
-  --color-war-border: #1f4a3d;
+  /* === AUTHENTIC CRICKET STADIUM & BROADCAST PALETTE === */
+  --color-war: #05130c;           /* Deep floodlit night outfield */
+  --color-war-card: #0b2016;      /* Pavilion broadcast card */
+  --color-war-elevated: #112d1f;  /* Raised scoreboard strip */
+  --color-war-border: #24573e;    /* Crisp white-tinted turf crease border */
 
-  --color-text-primary: #f4f7f5;
-  --color-text-muted: #9eb3a8;
+  --color-text-primary: #f7faf7;  /* Chalk ivory */
+  --color-text-muted: #a2bfb0;    /* Soft outfield sage */
 
-  --color-turf: #19c37d;
-  --color-turf-bright: #3ce69f;
-  --color-turf-soft: #0e3829;
+  --color-turf: #22c55e;          /* Fresh mowed pitch emerald */
+  --color-turf-bright: #4ade80;   /* Floodlit grass highlight */
+  --color-turf-soft: #0f3822;     /* Deep wicket-square green */
 
-  --color-gold: #f0b429;
-  --color-gold-bright: #ffd059;
+  --color-gold: #f5b935;          /* Scoreboard LED amber / wooden willow */
+  --color-gold-bright: #ffd366;   /* Trophy floodlight glow */
 
-  --color-cherry: #d93829;
-  --color-cherry-soft: #3a1715;
+  --color-cherry: #e03131;        /* Stitched leather match ball red */
+  --color-cherry-soft: #3b1313;   /* Deep leather crimson */
 
-  --color-cyan: #38bdf8;
-  --color-cyan-soft: #0e2a38;
+  --color-cyan: #38bdf8;          /* Night floodlight sky / DRS blue */
+  --color-cyan-soft: #0c2c3d;     /* Deep DRS slate */
 
-  /* === TYPOGRAPHY === */
-  --font-display: "Chakra Petch", system-ui, sans-serif;
+  /* === BROADCAST TYPOGRAPHY === */
+  --font-display: "Barlow Condensed", "Chakra Petch", system-ui, sans-serif;
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
 }
 
@@ -35,77 +35,98 @@ body {
   background-color: var(--color-war);
   color: var(--color-text-primary);
   scroll-behavior: smooth;
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='14' cy='14' r='11' fill='%23c82820' stroke='%23ffffff' stroke-width='1.5'/><path d='M7 8 Q14 14 7 20' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-dasharray='2 1.8'/><path d='M21 8 Q14 14 21 20' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-dasharray='2 1.8'/><circle cx='10.5' cy='9.5' r='2.2' fill='%23ff8877' opacity='0.5'/></svg>") 14 14, auto;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='14' cy='14' r='11' fill='%23d62828' stroke='%23ffffff' stroke-width='1.5'/><path d='M7 8 Q14 14 7 20' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-dasharray='2 1.8'/><path d='M21 8 Q14 14 21 20' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-dasharray='2 1.8'/><circle cx='10.5' cy='9.5' r='2.2' fill='%23ff9b96' opacity='0.55'/></svg>") 14 14, auto;
 }
 
-/* Crisp glowing amber cricket ball pointer for interactive elements */
+/* Amber floodlight ball pointer for interactive controls */
 button:not(:disabled),
 a,
 select,
 [draggable="true"] {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='14' cy='14' r='11' fill='%23f0b429' stroke='%23071310' stroke-width='1.6'/><path d='M7 8 Q14 14 7 20' fill='none' stroke='%23071310' stroke-width='1.6' stroke-dasharray='2 1.8'/><path d='M21 8 Q14 14 21 20' fill='none' stroke='%23071310' stroke-width='1.6' stroke-dasharray='2 1.8'/></svg>") 14 14, pointer;
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='14' cy='14' r='11' fill='%23f5b935' stroke='%2305130c' stroke-width='1.6'/><path d='M7 8 Q14 14 7 20' fill='none' stroke='%2305130c' stroke-width='1.6' stroke-dasharray='2 1.8'/><path d='M21 8 Q14 14 21 20' fill='none' stroke='%2305130c' stroke-width='1.6' stroke-dasharray='2 1.8'/></svg>") 14 14, pointer;
+  touch-action: manipulation;
 }
 
-/* Live atmospheric cricket stadium backdrop across the entire game */
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
+/* === LIVE CRICKET STADIUM OUTFIELD + MOWED TURF STRIPES === */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -2;
-  background-image: url("/images/stadium.jpg");
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  opacity: 0.34;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(34, 197, 94, 0.055) 0px,
+      rgba(34, 197, 94, 0.055) 56px,
+      rgba(5, 19, 12, 0.05) 56px,
+      rgba(5, 19, 12, 0.05) 112px
+    ),
+    url("/images/stadium.jpg");
+  background-size: auto, cover;
+  background-position: center, center;
+  background-repeat: repeat, no-repeat;
+  opacity: 0.42;
   pointer-events: none;
 }
 
+/* Stadium floodlight glow + subtle white 30-yard oval boundary ring */
 body::after {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(circle at 50% 0%, rgba(240, 180, 41, 0.12), transparent 45%),
-    radial-gradient(circle at 50% 100%, rgba(25, 195, 125, 0.14), transparent 52%),
-    linear-gradient(180deg, rgba(7, 19, 16, 0.82) 0%, rgba(7, 19, 16, 0.72) 50%, rgba(7, 19, 16, 0.9) 100%);
+    radial-gradient(ellipse 68% 42% at 50% -6%, rgba(255, 211, 102, 0.16), transparent 62%),
+    radial-gradient(ellipse 85% 55% at 50% 108%, rgba(34, 197, 94, 0.19), transparent 60%),
+    radial-gradient(circle at 50% 48%, transparent 48%, rgba(247, 250, 247, 0.03) 48.3%, rgba(247, 250, 247, 0.03) 48.6%, transparent 49%),
+    linear-gradient(180deg, rgba(5, 19, 12, 0.78) 0%, rgba(5, 19, 12, 0.68) 45%, rgba(5, 19, 12, 0.9) 100%);
   pointer-events: none;
 }
 
 .font-display {
   font-family: var(--font-display);
+  letter-spacing: 0.02em;
 }
 
+/* === BROADCAST SCOREBOARD CARD (Replaces old sci-fi clipped panel!) === */
 .war-panel {
+  position: relative;
   background:
-    radial-gradient(circle at 12% 0%, rgba(25, 195, 125, 0.1), transparent 45%),
-    radial-gradient(circle at 88% 100%, rgba(240, 180, 41, 0.08), transparent 48%),
-    rgba(12, 31, 26, 0.86);
+    linear-gradient(180deg, rgba(17, 45, 31, 0.92) 0%, rgba(9, 28, 19, 0.92) 100%);
   backdrop-filter: blur(10px);
-  border: 1px solid rgba(31, 74, 61, 0.9);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(247, 250, 247, 0.12);
+  border-top: 2px solid rgba(34, 197, 94, 0.68);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 12px 32px rgba(0, 0, 0, 0.34);
 }
 
+/* Authentic rounded stadium broadcast card corners (no harsh diagonal cuts) */
 .chamfer {
-  clip-path: polygon(
-    0 0,
-    calc(100% - 12px) 0,
-    100% 12px,
-    100% 100%,
-    12px 100%,
-    0 calc(100% - 12px)
-  );
+  border-radius: 16px;
 }
 
 .chamfer-sm {
-  clip-path: polygon(
-    0 0,
-    calc(100% - 8px) 0,
-    100% 8px,
-    100% 100%,
-    8px 100%,
-    0 calc(100% - 8px)
-  );
+  border-radius: 10px;
+}
+
+/* Optional pitch-crease & stitched leather divider helpers */
+.cricket-seam-top {
+  border-top: 2px dashed rgba(247, 250, 247, 0.2);
+}
+
+.cricket-rope-bar {
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #22c55e 0%, #f5b935 50%, #e03131 100%);
 }
 
 :focus-visible {
@@ -121,32 +142,26 @@ body::after {
   background: transparent;
 }
 .thin-scroll::-webkit-scrollbar-thumb {
-  background: rgba(25, 195, 125, 0.35);
+  background: rgba(34, 197, 94, 0.4);
   border-radius: 999px;
 }
 
-/* Mobile touch friendliness & zero horizontal overflow */
-html,
-body {
-  overflow-x: hidden;
-  -webkit-tap-highlight-color: transparent;
-}
-
-button,
-a,
-select,
-input {
-  touch-action: manipulation;
-}
-
-@media (max-width: 640px) {
+/* Mobile-first polish */
+@media (max-width: 767px) {
   body::before {
     background-attachment: scroll;
-    opacity: 0.28;
+    opacity: 0.34;
   }
   .war-panel {
     backdrop-filter: blur(6px);
   }
+  button:not(.p-0\.5):not(.p-1) {
+    min-height: 36px;
+  }
+}
+
+.safe-pb {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
 @media (prefers-reduced-motion: reduce) {
