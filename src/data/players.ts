@@ -7,6 +7,8 @@ import type {
   TraitRatings,
 } from './types'
 import { EXTRA_PLAYERS } from './extraPlayers'
+import { EXTRA_ASIA_PLAYERS } from './roster/extraAsia'
+import { EXTRA_SENA_PLAYERS } from './roster/extraSena'
 
 type RecTuple = [m: number, r: number, avg: number, sr: number, hs: string, fifties: number, hundreds: number, fours: number, sixes: number, wkts: number, bowlAvg: number | null, econ: number, best: string, fourW: number, fiveW: number]
 
@@ -56,7 +58,7 @@ const SPECS: RawSpec[] = [
   {
     id: 'vk', name: 'Virat Kohli', shortName: 'V. Kohli', country: 'India', isOverseas: false, role: 'BAT', hand: 'RHB', bowlingType: 'NONE', eraSpan: '2008–present',
     at: [96, 89, 84, 93, 24, 22, 16, 98, 97], atNote: 'Era-defining chase master across all formats.', atHi: '973 IPL runs (2016) & 51 ODI centuries',
-    cf: [89, 81, 82, 86, 18, 16, 14, 94, 95], cfNote: 'Still razor-sharp in chases & big white-ball knockouts.', cfHi: 'Back-to-back IPL title run (2025–26)',
+    cf: [92, 86, 86, 89, 18, 16, 14, 95, 96], cfNote: 'ICC #2 ODI batter & elite IPL run-machine (56+ avg in 2026).', cfHi: 'Back-to-back IPL title run (2025–26)',
     t20: [125, 4188, 48.7, 137.0, '122*', 38, 1, 369, 124, 4, 51.0, 8.1, '1/13', 0, 0],
     odi: [298, 14181, 57.9, 93.4, '183', 73, 51, 1325, 152, 5, 136.0, 6.2, '1/15', 0, 0],
     test: [123, 9230, 46.9, 55.6, '254*', 31, 30, 1027, 30, 0, null, 2.8, '—', 0, 0],
@@ -69,7 +71,7 @@ const SPECS: RawSpec[] = [
   {
     id: 'rs', name: 'Rohit Sharma', shortName: 'R. Sharma', country: 'India', isOverseas: false, role: 'BAT', hand: 'RHB', bowlingType: 'NONE', eraSpan: '2007–present',
     at: [92, 90, 91, 80, 26, 18, 32, 82, 93], atNote: 'Three ODI double centuries and ruthless pull-shot power.', atHi: '264 vs SL & 2024 T20 World Cup winning captain',
-    cf: [86, 84, 90, 74, 18, 12, 20, 76, 90], cfNote: 'Aggressive powerplay enforcer setting furious early tempo.', cfHi: 'Explosive ICC tournament openers starts',
+    cf: [79, 77, 85, 68, 14, 10, 16, 74, 86], cfNote: 'ICC #4 in ODIs; inconsistent/average opener in IPL (29.7 career avg).', cfHi: 'High-tempo powerplay cameos; modest IPL average',
     t20: [159, 4231, 32.1, 140.9, '121*', 32, 5, 383, 205, 1, 113.0, 9.9, '1/22', 0, 0],
     odi: [268, 11168, 48.8, 92.4, '264', 58, 32, 1045, 338, 9, 57.2, 5.2, '2/27', 0, 0],
     test: [67, 4301, 40.6, 57.1, '212', 18, 12, 473, 88, 2, 112.0, 3.3, '1/26', 0, 0],
@@ -266,7 +268,7 @@ const SPECS: RawSpec[] = [
   {
     id: 'msd', name: 'MS Dhoni', shortName: 'MS Dhoni', country: 'India', isOverseas: false, role: 'WK', hand: 'RHB', bowlingType: 'NONE', eraSpan: '2006–present',
     at: [86, 89, 93, 86, 22, 20, 14, 86, 99], atNote: 'Greatest white-ball finisher & captain in modern cricket.', atHi: '3 ICC trophies + 5 IPL titles',
-    cf: [74, 78, 92, 65, 10, 10, 10, 74, 96], cfNote: 'Still lethal in overs 17–20 at 180+ death strike rate.', cfHi: 'Clutch last-over cameos in IPL',
+    cf: [68, 71, 85, 58, 10, 10, 10, 70, 92], cfNote: 'Late-order death cameo specialist (limited balls faced).', cfHi: 'Short high-impact cameos in overs 18–20',
     t20: [98, 1617, 37.6, 126.1, '56', 2, 0, 116, 52, 0, null, 0, '—', 0, 0],
     odi: [350, 10773, 50.6, 87.6, '183*', 73, 10, 826, 229, 1, 31.0, 5.2, '1/14', 0, 0],
     test: [90, 4876, 38.1, 59.1, '224', 33, 6, 544, 78, 0, null, 0, '—', 0, 0],
@@ -552,7 +554,7 @@ const SPECS: RawSpec[] = [
   {
     id: 'kr', name: 'Kagiso Rabada', shortName: 'K. Rabada', country: 'South Africa', isOverseas: true, role: 'BOWL', hand: 'LHB', bowlingType: 'FAST', eraSpan: '2014–present',
     at: [32, 26, 40, 38, 95, 88, 14, 94, 91], atNote: 'Relentless pace & bounce holding historic strike rates.', atHi: '320+ Test wickets & IPL 2020 Purple Cap',
-    cf: [32, 26, 40, 38, 94, 87, 14, 93, 92], cfNote: 'Still ripping through top orders across India.', cfHi: 'Elite sub-22 Test bowling average',
+    cf: [32, 26, 40, 38, 96, 90, 14, 94, 94], cfNote: 'IPL 2026 Purple Cap winner (29 wkts) & elite Test strike rate.', cfHi: '29 wickets in IPL 2026 & WTC winner',
     t20: [65, 148, 13.5, 108.0, '24', 0, 0, 12, 6, 71, 27.5, 8.4, '3/20', 0, 0],
     odi: [106, 378, 15.8, 76.0, '31*', 0, 0, 34, 8, 168, 27.7, 5.0, '6/16', 5, 2],
     test: [70, 994, 12.1, 56.2, '47', 0, 0, 112, 24, 327, 21.8, 3.3, '7/112', 16, 16],
@@ -1216,7 +1218,7 @@ export const PLAYERS: Player[] = SPECS.map(fixName).map<Player>((s) => ({
     excels: s.excels,
     watchOut: s.watchOut,
   },
-})).concat(EXTRA_PLAYERS)
+})).concat(EXTRA_PLAYERS, EXTRA_ASIA_PLAYERS, EXTRA_SENA_PLAYERS)
 
 export const PLAYER_BY_ID: Record<string, Player> = Object.fromEntries(
   PLAYERS.map((p) => [p.id, p]),
