@@ -35,7 +35,7 @@ import {
 } from '../engine/draftEngine'
 import { formatPosShort, getPositionRangeForFormat } from '../engine/positions'
 import { generateRoomCode } from '../engine/rng'
-import { runRoundRobinTournament, computeStatsCorner } from '../engine/roomEngine'
+import { runRoundRobinTournament } from '../engine/roomEngine'
 import { buildAnalystReport } from '../engine/analystEngine'
 import { Mascot3D } from '../components/Mascot3D'
 import { PlayerRecordsPopup } from '../components/PlayerRecordsPopup'
@@ -44,6 +44,7 @@ import { CountryRoulette } from '../components/CountryRoulette'
 import { LiveScoreboardSim } from '../components/LiveScoreboardSim'
 import { MatchScorecard } from '../components/MatchScorecard'
 import { StatsCorner } from '../components/StatsCorner'
+import { AnalystLabModal } from '../components/AnalystLabModal'
 
 type RoomStage = 'LOBBY' | 'DRAFT' | 'PLAYING' | 'RESULTS'
 
@@ -89,6 +90,8 @@ export function RoomPage() {
   const [liveMatchIdx, setLiveMatchIdx] = useState<number>(0)
   const [activeMatchIdx, setActiveMatchIdx] = useState<number>(0)
   const [roomAnalyst, setRoomAnalyst] = useState<AnalystReport | null>(null)
+  const [analystOpen, setAnalystOpen] = useState(false)
+  const [roomKeyMatch, setRoomKeyMatch] = useState<RoomTournamentResult['matches'][0] | null>(null)
   const [popupPlayer, setPopupPlayer] = useState<Player | null>(null)
   const [syncedMembers, setSyncedMembers] = useState<number>(1)
 
@@ -287,6 +290,7 @@ export function RoomPage() {
           (m.teamAId === userTeam.meta.id && m.teamBId === oppTeam.meta.id) ||
           (m.teamBId === userTeam.meta.id && m.teamAId === oppTeam.meta.id),
       ) ?? result.matches[0]
+    setRoomKeyMatch(keyMatch)
     setRoomAnalyst(buildAnalystReport(userTeam, oppTeam, keyMatch, config))
     setStage('PLAYING')
   }
@@ -706,9 +710,10 @@ export function RoomPage() {
               {prevMatch && <MatchScorecard match={prevMatch} compact />}
 
               <StatsCorner
-                stats={computeStatsCorner(completedSoFar)}
-                matchesCompleted={completedSoFar.length}
+                matches={completedSoFar}
                 totalMatches={tournament.matches.length}
+                highlightTeamNames={roomRoster.filter((t) => t.isHuman).map((t) => t.name)}
+                allTeamNames={tournament.standings.map((s) => s.teamName)}
               />
             </div>
           )
@@ -807,10 +812,10 @@ export function RoomPage() {
                 </thead>
                 <tbody>
                   {tournament.standings.map((r, i) => (
-                    <tr key={r.teamId} className={`border-b border-war-border/60 last:border-0 ${i === 0 ? 'bg-gold/10' : r.isHuman ? 'bg-turf-soft/60' : ''}`}>
+                    <tr key={r.teamId} className={`border-b border-war-border/60 last:border-0 ${r.isHuman ? 'bg-gold/22 ring-1 ring-inset ring-gold' : i === 0 ? 'bg-war-elevated/70' : ''}`}>
                       <td className="py-3 pr-3 font-display font-bold">
                         {i === 0 ? '🏆 1' : i + 1}
-                        {i < 4 && <span className="ml-1 text-[10px] text-turf-bright">Q</span>}
+                        {i < 4 && <span className="ml-1 text-[10px] text-gold">Q</span>}
                       </td>
                       <td className="py-3 pr-4">
                         <div className="flex items-center gap-2">
@@ -818,7 +823,10 @@ export function RoomPage() {
                             {r.shortCode}
                           </span>
                           <div>
-                            <p className="font-display font-bold leading-tight">{r.teamName}</p>
+                            <p className="font-display font-bold leading-tight flex items-center gap-1.5">
+                              {r.teamName}
+                              {r.isHuman && <span className="px-1.5 py-0.5 bg-gold text-war text-[9px] uppercase rounded">Your Team</span>}
+                            </p>
                             <p className="text-[10px] text-text-muted">{r.isHuman ? r.managerName : 'AI'}</p>
                           </div>
                         </div>
@@ -828,7 +836,7 @@ export function RoomPage() {
                       <td className="py-3 px-2 text-center tabular-nums text-cherry">{r.lost}</td>
                       <td className="py-3 px-2 text-center tabular-nums">{r.tiedOrDrawn}</td>
                       <td className="py-3 px-2 text-center font-display font-bold text-gold tabular-nums">{r.points}</td>
-                      <td className={`py-3 px-2 text-right font-display font-bold tabular-nums ${r.nrrOrQuotient >= 0 ? 'text-turf-bright' : 'text-cherry'}`}>
+                      <td className={`py-3 px-2 text-right font-display font-bold tabular-nums ${r.nrrOrQuotient >= 0 ? 'text-gold' : 'text-text-muted'}`}>
                         {r.nrrOrQuotient >= 0 && format !== 'TEST' ? `+${r.nrrOrQuotient.toFixed(3)}` : r.nrrOrQuotient.toFixed(3)}
                       </td>
                       <td className="py-3 pl-3 text-right tabular-nums text-text-muted">{r.positionFitAvg}/100</td>
@@ -839,9 +847,10 @@ export function RoomPage() {
             </div>
 
             <StatsCorner
-              stats={computeStatsCorner(tournament.matches)}
-              matchesCompleted={tournament.matches.length}
+              matches={tournament.matches}
               totalMatches={tournament.matches.length}
+              highlightTeamNames={roomRoster.filter((t) => t.isHuman).map((t) => t.name)}
+              allTeamNames={tournament.standings.map((s) => s.teamName)}
             />
 
             {inspectedMatch && inspectedTeamA && inspectedTeamB && (
@@ -888,25 +897,34 @@ export function RoomPage() {
               </div>
             )}
 
-            {roomAnalyst && (
-              <div className="war-panel chamfer p-6 space-y-4">
-                <p className="font-display text-xs font-bold uppercase tracking-widest text-turf-bright flex items-center gap-1.5">
-                  <Cpu className="h-4 w-4" /> AI Analyst & What-If Lab ({roomRoster[0].managerName})
-                </p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {roomAnalyst.whatIfs.map((wi) => (
-                    <div key={wi.id} className="bg-war border border-war-border p-4 chamfer-sm">
-                      <div className="flex justify-between gap-2">
-                        <p className="font-display text-sm font-bold uppercase">{wi.title}</p>
-                        <span className={`font-display text-xs font-bold ${wi.deltaPct >= 0 ? 'text-turf-bright' : 'text-cherry'}`}>
-                          {wi.deltaPct >= 0 ? `+${wi.deltaPct}%` : `${wi.deltaPct}%`}
-                        </span>
-                      </div>
-                      <p className="text-xs text-text-muted mt-1">{wi.baselineWinPct}% → {wi.tweakedWinPct}% ({wi.runsSimulated} runs)</p>
-                    </div>
-                  ))}
+            {roomAnalyst && roomKeyMatch && (
+              <>
+                <div className="war-panel chamfer p-5 flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <p className="font-display text-xs font-bold uppercase tracking-widest text-gold flex items-center gap-1.5">
+                      <Cpu className="h-4 w-4" /> Team Grade: {roomAnalyst.grade}
+                    </p>
+                    <p className="text-sm text-text-muted mt-0.5">
+                      See where every player should play, their role, and What-If changes.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAnalystOpen(true)}
+                    className="inline-flex items-center gap-2 px-5 py-3 bg-gold hover:bg-gold-bright text-war font-display text-sm font-bold uppercase chamfer-sm"
+                  >
+                    <Cpu className="h-4 w-4" /> Analyst Lab
+                  </button>
                 </div>
-              </div>
+                <AnalystLabModal
+                  open={analystOpen}
+                  onClose={() => setAnalystOpen(false)}
+                  userTeam={{ meta: roomRoster[0], xi: autoOrderPlayingXI(pickedXI, format).slice(0, 11), intent: 'BALANCED', bowlPlan: 'BALANCED' }}
+                  match={roomKeyMatch}
+                  config={tournament.config}
+                  report={roomAnalyst}
+                />
+              </>
             )}
           </div>
         )}
