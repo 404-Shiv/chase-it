@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
-  Copy, Check, Users, Play, Trophy, Cpu, RotateCcw, ArrowUp, ArrowDown, GripVertical, Link2,
+  Copy, Check, Users, Play, Trophy, Cpu, RotateCcw, ArrowUp, ArrowDown, GripVertical, Link2, Download,
 } from 'lucide-react'
 import {
   ALL_IPL_TEAMS,
@@ -10,7 +10,6 @@ import {
   FORMAT_META,
   INDIA_STADIUMS,
 } from '../data/indiaConditions'
-import { ROLE_LABELS } from '../data/players'
 import type {
   AnalystReport,
   BattingIntent,
@@ -29,16 +28,12 @@ import type {
 import {
   autoOrderPlayingXI,
   buildAiPlayingXI,
-  generateCountryRandomPack,
-  getAvailableCountries,
-  pickRandomCountry,
 } from '../engine/draftEngine'
 import { evaluateSlotFit, formatPosShort } from '../engine/positions'
 import { generateRoomCode } from '../engine/rng'
 import { simulateMatch } from '../engine/simEngine'
 import { buildAnalystReport } from '../engine/analystEngine'
 import { EraDraftPicker } from '../components/EraDraftPicker'
-import { CountryRoulette } from '../components/CountryRoulette'
 import { DEFAULT_ROOM_SETTINGS, RoomGameSettingsPanel } from '../components/RoomGameSettingsPanel'
 import { LiveScoreboardSim } from '../components/LiveScoreboardSim'
 import { MatchScorecard } from '../components/MatchScorecard'
@@ -46,6 +41,7 @@ import { WinProbChart } from '../components/WinProbChart'
 import { Mascot3D } from '../components/Mascot3D'
 import { PlayerRecordsPopup } from '../components/PlayerRecordsPopup'
 import { AnalystLabModal } from '../components/AnalystLabModal'
+import { downloadPlayingXIPdf } from '../utils/exportPlayingXIPdf'
 
 type DualStage = 'LOBBY' | 'DRAFT_P1' | 'DRAFT_P2' | 'ORDER' | 'SIMULATING' | 'RESULT'
 
@@ -89,8 +85,6 @@ export function DualPage() {
   const [p2BowlPlan, setP2BowlPlan] = useState<BowlingPlan>('BALANCED')
   const [orderTab, setOrderTab] = useState<1 | 2>(1)
   const [dragIdx, setDragIdx] = useState<number | null>(null)
-  const [spinNonce, setSpinNonce] = useState(1)
-  const [isSpinning, setIsSpinning] = useState(false)
 
   const [matchResult, setMatchResult] = useState<MatchSimulationResult | null>(null)
   const [report, setReport] = useState<AnalystReport | null>(null)
@@ -188,23 +182,6 @@ export function DualPage() {
   const activeXI = activePlayerNum === 1 ? p1XI : p2XI
   const activeExcluded = activePlayerNum === 2 ? p1Ids : undefined
 
-  // Country scroll helpers when draftStyle === 'COUNTRY_POOL'
-  const activePickedIds = activePlayerNum === 1 ? p1Ids : p2Ids
-  const activeOSCount = activeXI.filter((p) => p.isOverseas).length
-  const availCountries = useMemo(
-    () => getAvailableCountries(activePickedIds, scoreBasis, format, activeOSCount),
-    [activePickedIds, scoreBasis, format, activeOSCount],
-  )
-  const landedCountry = useMemo(() => {
-    if (settings.draftStyle !== 'COUNTRY_POOL') return 'India'
-    return pickRandomCountry(activePickedIds, scoreBasis, `${roomCode}-d${activePlayerNum}`, activeXI.length, spinNonce, format, activeOSCount)
-  }, [settings.draftStyle, activePickedIds, scoreBasis, roomCode, activePlayerNum, activeXI.length, spinNonce, format, activeOSCount])
-  const countryPack = useMemo(() => {
-    if (settings.draftStyle !== 'COUNTRY_POOL' || (stage !== 'DRAFT_P1' && stage !== 'DRAFT_P2')) return []
-    const blocked = new Set([...activePickedIds, ...(activeExcluded ?? [])])
-    return generateCountryRandomPack(landedCountry, blocked, scoreBasis, `${roomCode}-d${activePlayerNum}`, activeXI.length, spinNonce, format, activeOSCount)
-  }, [settings.draftStyle, stage, landedCountry, activePickedIds, activeExcluded, scoreBasis, roomCode, activePlayerNum, activeXI.length, spinNonce, format, activeOSCount])
-
   function pickFor(playerNum: 1 | 2, p: Player) {
     if (playerNum === 1) {
       if (p1XI.length >= squadSize || p1Ids.has(p.id)) return
@@ -212,10 +189,6 @@ export function DualPage() {
     } else {
       if (p2XI.length >= squadSize || p2Ids.has(p.id) || p1Ids.has(p.id)) return
       setP2XI((prev) => [...prev, p])
-    }
-    if (settings.draftStyle === 'COUNTRY_POOL') {
-      setSpinNonce((n) => n + 1)
-      setIsSpinning(true)
     }
   }
 
@@ -456,8 +429,6 @@ export function DualPage() {
                 onClick={() => {
                   setP1XI([])
                   setP2XI([])
-                  setSpinNonce(1)
-                  setIsSpinning(settings.draftStyle === 'COUNTRY_POOL')
                   setStage('DRAFT_P1')
                 }}
                 className="inline-flex items-center gap-2 rounded-xl bg-gold px-7 py-3.5 font-display text-sm font-extrabold uppercase tracking-wider text-white shadow-lg hover:bg-gold-bright"
@@ -485,8 +456,6 @@ export function DualPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      setSpinNonce((n) => n + 1)
-                      setIsSpinning(settings.draftStyle === 'COUNTRY_POOL')
                       setStage('DRAFT_P2')
                     }}
                     className="rounded-lg bg-gold px-4 py-2 font-display text-xs font-bold uppercase text-white"
@@ -513,71 +482,31 @@ export function DualPage() {
               </div>
             </div>
 
-            {settings.draftStyle === 'ERA_SQUAD' ? (
-              <EraDraftPicker
-                format={format}
-                scoreBasis={scoreBasis}
-                squadSize={squadSize}
-                overseasCap={overseasCap}
-                pickedXI={activeXI}
-                enforceCreditCap={settings.enforceCreditCap}
-                excludedIds={activeExcluded}
-                onPickPlayer={(p) => pickFor(activePlayerNum, p)}
-                onRemovePlayer={(id) => removeFor(activePlayerNum, id)}
-                onOpenRecords={(p) => {
-                  setPopupPlayer(p)
-                  setPopupPickTarget(activePlayerNum)
-                }}
-                onAutoFill={() => autoFillFor(activePlayerNum)}
-                onProceed={() => {
-                  if (stage === 'DRAFT_P1') setStage('DRAFT_P2')
-                  else setStage('ORDER')
-                }}
-                proceedLabel={stage === 'DRAFT_P1' ? `Next: ${p2Meta.managerName} →` : 'Arrange Both XIs →'}
-                initialEraId={stage === 'DRAFT_P1' ? 'ind-2025' : 'aus-2023'}
-              />
-            ) : (
-              <div className="space-y-4">
-                <CountryRoulette
-                  countries={availCountries}
-                  targetCountry={landedCountry}
-                  spinningKey={`${roomCode}-${activePlayerNum}-${spinNonce}`}
-                  isSpinning={isSpinning}
-                  onLanded={() => setIsSpinning(false)}
-                />
-                {!isSpinning && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {countryPack.map((p) => (
-                      <div key={p.id} className="war-panel chamfer-sm p-4 space-y-2.5">
-                        <div className="flex justify-between items-start gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPopupPlayer(p)
-                              setPopupPickTarget(activePlayerNum)
-                            }}
-                            className="font-display text-lg font-bold text-text-primary hover:text-gold text-left"
-                          >
-                            {p.name}
-                          </button>
-                          <span className="text-[10px] font-display font-bold uppercase px-2 py-0.5 rounded-full bg-text-primary text-war">
-                            {ROLE_LABELS[p.role]}
-                          </span>
-                        </div>
-                        <p className="text-xs text-text-muted">{p.country} · {p.credits.toFixed(1)} Cr</p>
-                        <button
-                          type="button"
-                          onClick={() => pickFor(activePlayerNum, p)}
-                          className="w-full py-2 rounded-lg bg-gold text-white font-display text-xs font-bold uppercase"
-                        >
-                          + Add to {activePlayerNum === 1 ? p1Meta.shortCode : p2Meta.shortCode}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
+            <EraDraftPicker
+              format={format}
+              scoreBasis={scoreBasis}
+              squadSize={squadSize}
+              overseasCap={overseasCap}
+              pickedXI={activeXI}
+              enforceCreditCap={settings.enforceCreditCap}
+              excludedIds={activeExcluded}
+              onPickPlayer={(p) => pickFor(activePlayerNum, p)}
+              onRemovePlayer={(id) => removeFor(activePlayerNum, id)}
+              onOpenRecords={(p) => {
+                setPopupPlayer(p)
+                setPopupPickTarget(activePlayerNum)
+              }}
+              onAutoFill={() => autoFillFor(activePlayerNum)}
+              onProceed={() => {
+                if (stage === 'DRAFT_P1') setStage('DRAFT_P2')
+                else setStage('ORDER')
+              }}
+              proceedLabel={stage === 'DRAFT_P1' ? `Next: ${p2Meta.managerName} →` : 'Arrange Both XIs →'}
+              initialEraId={stage === 'DRAFT_P1' ? 'ind-2025' : 'aus-2023'}
+              teamName={activePlayerNum === 1 ? p1Meta.name : p2Meta.name}
+              managerName={activePlayerNum === 1 ? p1Meta.managerName : p2Meta.managerName}
+              stadiumName={condition.pitchName}
+            />
           </div>
         )}
 
@@ -591,13 +520,32 @@ export function DualPage() {
                   Order Both Playing XIs &amp; Start Full Match
                 </h2>
               </div>
-              <button
-                type="button"
-                onClick={startFullMatch}
-                className="inline-flex items-center gap-2 rounded-xl bg-gold px-6 py-3 font-display text-sm font-extrabold uppercase text-white shadow-lg hover:bg-gold-bright"
-              >
-                <Play className="h-4 w-4 fill-current" /> Start Full Match
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadPlayingXIPdf({
+                      teamName: orderTab === 1 ? p1Meta.name : p2Meta.name,
+                      managerName: orderTab === 1 ? p1Meta.managerName : p2Meta.managerName,
+                      format,
+                      stadiumName: condition.pitchName,
+                      squad: orderTab === 1 ? p1XI : p2XI,
+                      intent: orderTab === 1 ? p1Intent : p2Intent,
+                      bowlPlan: orderTab === 1 ? p1BowlPlan : p2BowlPlan,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-gold bg-war px-4 py-3 font-display text-xs font-bold uppercase text-gold hover:bg-turf-soft"
+                >
+                  <Download className="h-4 w-4" /> Download {orderTab === 1 ? p1Meta.shortCode : p2Meta.shortCode} PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={startFullMatch}
+                  className="inline-flex items-center gap-2 rounded-xl bg-gold px-6 py-3 font-display text-sm font-extrabold uppercase text-white shadow-lg hover:bg-gold-bright"
+                >
+                  <Play className="h-4 w-4 fill-current" /> Start Full Match
+                </button>
+              </div>
             </div>
 
             <div className="flex gap-2">
