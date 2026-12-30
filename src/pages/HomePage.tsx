@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
-  Play, Shuffle, Users, ArrowUp, ArrowDown, FileBarChart2, ChevronDown,
-  Trophy, AlertTriangle, RotateCcw, Cpu, X, GripVertical,
+  Play, Shuffle, Users, ArrowUp, ArrowDown,
+  Trophy, AlertTriangle, RotateCcw, Cpu, GripVertical, Download,
 } from 'lucide-react'
 import {
   ALL_IPL_TEAMS,
@@ -15,8 +15,6 @@ import {
   ROOM_TEAMS,
 } from '../data/indiaConditions'
 import { ROLE_LABELS } from '../data/players'
-import { ERA_SQUADS } from '../data/eraSquads'
-import { PLAYERS } from '../data/players'
 import type {
   AnalystReport,
   BattingIntent,
@@ -35,25 +33,24 @@ import type {
 import {
   autoOrderPlayingXI,
   buildAiPlayingXI,
-  generateCountryRandomPack,
-  getAvailableCountries,
   getCreditsUsed,
   getXIWarnings,
-  pickRandomCountry,
   TEAM_CREDIT_BUDGET,
 } from '../engine/draftEngine'
-import { computeTeamPositionFitAvg, evaluateConditionFit, evaluateSlotFit, formatPosShort, getActiveTraits, getPositionRangeForFormat } from '../engine/positions'
+import { computeTeamPositionFitAvg, evaluateSlotFit, formatPosShort } from '../engine/positions'
 import { simulateMatch } from '../engine/simEngine'
 import { runRoundRobinTournament } from '../engine/roomEngine'
 import { buildAnalystReport } from '../engine/analystEngine'
 import { Mascot3D } from '../components/Mascot3D'
 import { PlayerRecordsPopup } from '../components/PlayerRecordsPopup'
 import { WinProbChart } from '../components/WinProbChart'
-import { CountryRoulette } from '../components/CountryRoulette'
 import { LiveScoreboardSim } from '../components/LiveScoreboardSim'
 import { MatchScorecard } from '../components/MatchScorecard'
 import { StatsCorner } from '../components/StatsCorner'
 import { AnalystLabModal } from '../components/AnalystLabModal'
+import { EraDraftPicker } from '../components/EraDraftPicker'
+import { DEFAULT_ROOM_SETTINGS } from '../components/RoomGameSettingsPanel'
+import { downloadPlayingXIPdf } from '../utils/exportPlayingXIPdf'
 
 type Stage = 'SETUP' | 'DRAFT' | 'TACTICS' | 'SIMULATING' | 'RESULT' | 'SOLO_PLAYING' | 'SOLO_TOURNAMENT'
 
@@ -62,15 +59,6 @@ const DIFFICULTIES: Difficulty[] = ['EASY', 'MEDIUM', 'HARD']
 
 export function HomePage() {
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-
-  useEffect(() => {
-    if (searchParams.get('play') === '1') {
-      window.setTimeout(() => {
-        document.getElementById('setup-panel')?.scrollIntoView({ behavior: 'smooth' })
-      }, 120)
-    }
-  }, [searchParams])
 
   // Mandatory Pre-Game Selectors
   const [playerName, setPlayerName] = useState('')
@@ -96,11 +84,6 @@ export function HomePage() {
   const [soloTournament, setSoloTournament] = useState<RoomTournamentResult | null>(null)
   const [soloLiveIdx, setSoloLiveIdx] = useState<number>(0)
   const [wantTournament, setWantTournament] = useState(false)
-
-  // Country scroll roulette state (automatic scroll — NO spin button!)
-  const [spinNonce, setSpinNonce] = useState(0)
-  const [isSpinning, setIsSpinning] = useState(false)
-  const [manualCountry, setManualCountry] = useState<string | null>(null)
 
   // Drag-and-drop batting order state
   const [dragIdx, setDragIdx] = useState<number | null>(null)
@@ -140,39 +123,11 @@ export function HomePage() {
     [stadiumId],
   )
 
-  const currentRound = pickedXI.length
   const pickedIds = useMemo(() => new Set(pickedXI.map((p) => p.id)), [pickedXI])
   const overseasCount = pickedXI.filter((p) => p.isOverseas).length
 
   const squadSize = activeConfig ? FORMAT_META[activeConfig.format].squadSize : FORMAT_META[format].squadSize
   const overseasCap = activeConfig ? FORMAT_META[activeConfig.format].overseasCap : FORMAT_META[format].overseasCap
-  const iplOverseasLocked = overseasCap !== null && overseasCount >= overseasCap
-
-  const availableCountries = useMemo(() => {
-    if (!activeConfig) return []
-    return getAvailableCountries(pickedIds, activeConfig.scoreBasis, activeConfig.format, overseasCount)
-  }, [pickedIds, activeConfig, overseasCount])
-
-  const landedCountry = useMemo(() => {
-    if (stage !== 'DRAFT' || !activeConfig || currentRound >= squadSize) return 'India'
-    if (iplOverseasLocked) return 'India'
-    if (manualCountry && availableCountries.includes(manualCountry)) return manualCountry
-    return pickRandomCountry(pickedIds, activeConfig.scoreBasis, seed, currentRound, spinNonce, activeConfig.format, overseasCount)
-  }, [stage, activeConfig, currentRound, squadSize, pickedIds, seed, spinNonce, overseasCount, iplOverseasLocked, manualCountry, availableCountries])
-
-  const currentPack = useMemo(() => {
-    if (stage !== 'DRAFT' || !activeConfig || currentRound >= squadSize) return []
-    return generateCountryRandomPack(
-      landedCountry,
-      pickedIds,
-      activeConfig.scoreBasis,
-      seed,
-      currentRound,
-      spinNonce,
-      activeConfig.format,
-      overseasCount,
-    )
-  }, [stage, activeConfig, currentRound, squadSize, pickedIds, landedCountry, seed, spinNonce, overseasCount])
 
   function startRun(runMode: 'SOLO' | 'RANDOM', asTournament = false) {
     const freshSeed = `run-${Date.now().toString(36)}`
@@ -206,43 +161,22 @@ export function HomePage() {
     setSeed(freshSeed)
     setActiveConfig(cfg)
     setPickedXI([])
-    setManualCountry(null)
     setMatchResult(null)
     setReport(null)
-    setSpinNonce(1)
-    setIsSpinning(true)
     setStage('DRAFT')
   }
 
   const creditsUsed = getCreditsUsed(pickedXI)
-  const creditsLeft = Math.round((TEAM_CREDIT_BUDGET - creditsUsed) * 10) / 10
 
   function pickPlayer(p: Player) {
     if (pickedXI.length >= squadSize || pickedIds.has(p.id)) return
     if (creditsUsed + p.credits > TEAM_CREDIT_BUDGET) return
     if (overseasCap !== null && p.isOverseas && overseasCount >= overseasCap) return
-    const next = [...pickedXI, p]
-    setPickedXI(next)
-    // Automatically scroll to the next random country & its 15 players!
-    if (next.length < squadSize) {
-      setManualCountry(null)
-      setSpinNonce((n) => n + 1)
-      setIsSpinning(true)
-    }
+    setPickedXI([...pickedXI, p])
   }
 
   function removePlayer(playerId: string) {
     setPickedXI((prev) => prev.filter((p) => p.id !== playerId))
-  }
-
-  function loadEraSquad(eraId: string) {
-    const es = ERA_SQUADS.find((e) => e.id === eraId)
-    if (!es) return
-    const list = es.playerIds
-      .map((id) => PLAYERS.find((p) => p.id === id))
-      .filter((p): p is Player => Boolean(p))
-      .slice(0, squadSize)
-    setPickedXI(list)
   }
 
   function autoFillRemaining() {
@@ -366,54 +300,19 @@ export function HomePage() {
   return (
     <main id="main" className="min-h-screen bg-transparent py-8 px-4 sm:px-6">
       <div className="mx-auto max-w-7xl space-y-8">
-        {/* === STAGE 1: AIRY DAYLIGHT STADIUM LANDING (MATCHING UPLOADED SCREENSHOT!) === */}
+        {/* === STAGE 1: DEDICATED /play PAGE — MATCH SETUP & MODES === */}
         {stage === 'SETUP' && (
           <>
-            {/* Full-Viewport Minimal Hero — Only Title, Subtitle, Play Solo & Play With Friends */}
-            <section className="min-h-[78vh] sm:min-h-[82vh] flex flex-col items-center justify-center text-center px-2 relative">
-              <div className="space-y-4 sm:space-y-5 max-w-5xl mx-auto">
-                <h1 className="font-display font-black uppercase tracking-[0.06em] leading-[0.86] text-white hero-title-shadow text-[4.5rem] sm:text-[7.5rem] lg:text-[9.5rem] select-none">
-                  CHASE IT
-                </h1>
-                <p className="text-sm sm:text-lg font-semibold text-white hero-title-shadow max-w-xl mx-auto tracking-wide">
-                  Draft your Playing XI. Play T20, ODI, 5-Day Test & IPL.
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => document.getElementById('setup-panel')?.scrollIntoView({ behavior: 'smooth' })}
-                    className="inline-flex items-center justify-center gap-2 bg-white hover:bg-gold hover:text-white text-text-primary font-display font-extrabold text-sm uppercase tracking-wider px-7 py-3.5 chamfer-pill shadow-lg transition-all hover:-translate-y-0.5"
-                  >
-                    Play solo
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      navigate(`/room?format=${format}&difficulty=${difficulty}&basis=${scoreBasis}&name=${encodeURIComponent(playerName.trim() || 'Player')}`)
-                    }
-                    className="inline-flex items-center justify-center gap-2 bg-text-primary hover:bg-gold text-white font-display font-extrabold text-sm uppercase tracking-wider px-7 py-3.5 chamfer-pill shadow-lg transition-all hover:-translate-y-0.5"
-                  >
-                    Play with friends
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => document.getElementById('setup-panel')?.scrollIntoView({ behavior: 'smooth' })}
-                className="mt-auto pt-12 inline-flex flex-col items-center gap-1 text-xs font-display font-bold uppercase tracking-widest text-white hero-title-shadow hover:text-gold transition-colors"
-              >
-                <span>Scroll down</span>
-                <ChevronDown className="h-4 w-4 animate-bounce" />
-              </button>
-            </section>
-
-            {/* Quick Mode Launch & 3D Mascot Preview Strip (Below the Fold) */}
-            <div id="setup-panel" className="scroll-mt-24 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div id="setup-panel" className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
               <div className="lg:col-span-7 war-panel chamfer p-5 sm:p-6 space-y-4">
-                <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">
-                  Choose Your Match · Instant Setup
-                </p>
+                <div>
+                  <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">
+                    Play · Match Setup
+                  </p>
+                  <h1 className="font-display text-3xl sm:text-4xl font-extrabold uppercase text-text-primary mt-0.5">
+                    Pick Mode, Format &amp; Stadium
+                  </h1>
+                </div>
                 <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5">
                   <button
                     type="button"
@@ -441,6 +340,14 @@ export function HomePage() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => navigate('/dual')}
+                    className="inline-flex items-center justify-center gap-2 bg-war-elevated hover:border-gold border border-gold/50 text-gold font-display font-bold text-sm uppercase tracking-wider px-5 py-3 chamfer-sm transition-colors"
+                  >
+                    <Users className="h-4 w-4" />
+                    Dual Mode (1v1)
+                  </button>
+                  <button
+                    type="button"
                     onClick={() =>
                       navigate(`/room?format=${format}&difficulty=${difficulty}&basis=${scoreBasis}&name=${encodeURIComponent(playerName.trim() || 'Player')}`)
                     }
@@ -449,21 +356,6 @@ export function HomePage() {
                     <Users className="h-4 w-4 text-gold" />
                     10-Team Room
                   </button>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 pt-1">
-                  <div className="bg-war border border-war-border chamfer-sm px-3 py-2 text-center">
-                    <p className="font-display text-lg font-extrabold text-gold leading-none tabular-nums">138</p>
-                    <p className="text-[9px] font-display uppercase tracking-widest text-text-muted mt-0.5">Players</p>
-                  </div>
-                  <div className="bg-war border border-war-border chamfer-sm px-3 py-2 text-center">
-                    <p className="font-display text-lg font-extrabold text-text-primary leading-none tabular-nums">10</p>
-                    <p className="text-[9px] font-display uppercase tracking-widest text-text-muted mt-0.5">Stadiums</p>
-                  </div>
-                  <div className="bg-war border border-war-border chamfer-sm px-3 py-2 text-center">
-                    <p className="font-display text-lg font-extrabold text-gold leading-none tabular-nums">5-Day</p>
-                    <p className="text-[9px] font-display uppercase tracking-widest text-text-muted mt-0.5">Test · f/o</p>
-                  </div>
                 </div>
               </div>
 
@@ -715,250 +607,41 @@ export function HomePage() {
           </>
         )}
 
-        {/* === STAGE 2: RANDOM COUNTRY SCROLL DRAFT (NO POSITION LOCK) === */}
+        {/* === STAGE 2: ERA SQUAD SCROLLING REEL DRAFT (ONLY MODE!) === */}
         {stage === 'DRAFT' && activeConfig && (
-          <div className="space-y-5">
-            <div className="war-panel chamfer p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="font-display text-xs font-bold uppercase tracking-widest text-turf-bright">
-                  {userTeamMeta.managerName} ({userTeamMeta.shortCode}) · Pick {currentRound + 1}/{squadSize} · {activeConfig.format} · {activeConfig.difficulty} · {activeConfig.scoreBasis === 'CURRENT_FORM' ? 'Current Form' : 'All-Time'}
-                </p>
-                <h1 className="font-display text-2xl font-bold uppercase text-text-primary mt-0.5">
-                  {activeConfig.condition.pitchName} · <span className="text-cyan">{activeConfig.condition.weatherName}</span>
-                </h1>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`px-3 py-1.5 font-display text-xs font-bold uppercase chamfer-sm border ${creditsLeft < 10 ? 'bg-cherry-soft text-cherry border-cherry' : 'bg-war text-turf-bright border-turf/50'}`}>
-                  Credits Left: {creditsLeft.toFixed(1)} / {TEAM_CREDIT_BUDGET}
-                </span>
-                {activeConfig.format === 'IPL' ? (
-                  <span className={`px-3 py-1.5 font-display text-xs font-bold uppercase chamfer-sm border ${iplOverseasLocked ? 'bg-gold/20 text-gold border-gold' : 'bg-war text-gold border-war-border'}`}>
-                    IPL OS: {overseasCount}/4 {iplOverseasLocked ? '· India Only!' : ''}
-                  </span>
-                ) : (
-                  <span className="px-3 py-1.5 font-display text-xs font-bold uppercase chamfer-sm border bg-war text-cyan border-war-border">
-                    No Overseas Cap
-                  </span>
-                )}
-                <select
-                  defaultValue=""
-                  onChange={(e) => {
-                    if (e.target.value) loadEraSquad(e.target.value)
-                    e.target.value = ''
-                  }}
-                  className="bg-war-elevated border border-gold/50 px-2.5 py-1.5 text-xs font-display font-bold uppercase text-gold chamfer-sm"
-                  aria-label="Load an Era Squad preset"
-                >
-                  <option value="">Load Era Squad…</option>
-                  {ERA_SQUADS.map((es) => (
-                    <option key={es.id} value={es.id}>{es.label} ({es.country})</option>
-                  ))}
-                </select>
-                {pickedXI.length >= 11 && (
-                  <button
-                    type="button"
-                    onClick={() => setStage('TACTICS')}
-                    className="px-4 py-2 bg-turf hover:bg-turf-bright text-war text-xs font-display font-bold uppercase cursor-pointer chamfer-sm"
-                  >
-                    Arrange {pickedXI.length} & Simulate →
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={autoFillRemaining}
-                  className="px-3.5 py-2 bg-war-elevated hover:border-gold border border-war-border text-xs font-display font-bold uppercase text-text-primary cursor-pointer chamfer-sm"
-                >
-                  Auto-fill
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStage('SETUP')}
-                  className="px-3 py-2 bg-war border border-war-border text-xs font-display uppercase text-text-muted cursor-pointer chamfer-sm"
-                >
-                  Cancel
-                </button>
-              </div>
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">
+                {userTeamMeta.managerName} ({userTeamMeta.shortCode}) · {activeConfig.format} · {activeConfig.difficulty} · {activeConfig.scoreBasis === 'CURRENT_FORM' ? 'Current Form' : 'All-Time'}
+              </p>
+              <button
+                type="button"
+                onClick={() => setStage('SETUP')}
+                className="px-3 py-1.5 bg-war border border-war-border text-[11px] font-display uppercase text-text-muted chamfer-sm hover:border-gold"
+              >
+                Cancel
+              </button>
             </div>
-
-            {/* Automatic Scrolling Country Reel (NO Spin Country button) */}
-            <CountryRoulette
-              countries={availableCountries}
-              targetCountry={landedCountry}
-              spinningKey={`${seed}-${currentRound}-${spinNonce}-${manualCountry ?? 'auto'}`}
-              isSpinning={isSpinning}
-              onLanded={() => setIsSpinning(false)}
+            <EraDraftPicker
+              format={activeConfig.format}
+              scoreBasis={activeConfig.scoreBasis}
+              squadSize={squadSize}
+              overseasCap={overseasCap}
+              pickedXI={pickedXI}
+              enforceCreditCap={DEFAULT_ROOM_SETTINGS.enforceCreditCap}
+              onPickPlayer={pickPlayer}
+              onRemovePlayer={removePlayer}
+              onOpenRecords={(p) => {
+                setPopupPlayer(p)
+                setPopupCanPick(true)
+              }}
+              onAutoFill={autoFillRemaining}
+              onProceed={() => setStage('TACTICS')}
+              proceedLabel={`Arrange ${pickedXI.length} & Simulate →`}
+              teamName={userTeamMeta.name}
+              managerName={userTeamMeta.managerName}
+              stadiumName={activeConfig.condition.pitchName}
             />
-            {availableCountries.length > 1 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-display uppercase text-text-muted mr-1">Browse Country:</span>
-                {availableCountries.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => {
-                      setManualCountry(c)
-                      setSpinNonce((n) => n + 1)
-                      setIsSpinning(true)
-                    }}
-                    className={`px-2.5 py-1 text-[11px] font-display font-bold uppercase cursor-pointer chamfer-sm border ${
-                      landedCountry === c ? 'bg-turf text-war border-turf' : 'bg-war-card text-text-muted border-war-border hover:text-text-primary'
-                    }`}
-                  >
-                    {c}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {/* Random Players from THAT SAME Country (No position restriction!) */}
-            {!isSpinning && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {currentPack.map((p) => {
-                  const tr = getActiveTraits(p, activeConfig.scoreBasis)
-                  const cFit = evaluateConditionFit(p, activeConfig.condition, activeConfig.scoreBasis)
-                  const posInfo = getPositionRangeForFormat(p, activeConfig.format)
-                  const rec = p.records[activeConfig.format]
-
-                  return (
-                    <article
-                      key={p.id}
-                      className="war-panel chamfer p-4 flex flex-col justify-between gap-4 hover:border-turf transition-colors"
-                    >
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="px-2 py-0.5 bg-war-elevated border border-war-border font-display text-[10px] font-bold uppercase text-gold chamfer-sm">
-                            {ROLE_LABELS[p.role]} · {p.country}
-                            {p.isUncapped && <span className="ml-1 text-cyan">· UNCAPPED</span>}
-                          </span>
-                          <span className="px-2 py-0.5 bg-gold/15 border border-gold/40 font-display text-[10px] font-bold text-gold chamfer-sm shrink-0">
-                            {p.credits.toFixed(1)} Cr
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-turf-bright mt-1">Condition Fit: {cFit}%</p>
-                        <h2 className="mt-2.5 font-display text-xl font-bold uppercase text-text-primary">{p.name}</h2>
-                        <p className="text-[11px] text-turf-bright font-display font-bold mt-1">
-                          Arrange later — Best: {formatPosShort(posInfo.range)} (Ideal #{posInfo.ideal})
-                        </p>
-
-                        <div className="mt-3 grid grid-cols-3 gap-1.5 text-center bg-war p-2 chamfer-sm border border-war-border/70">
-                          <div>
-                            <p className="font-display text-xs font-bold text-gold tabular-nums">{rec.matches}</p>
-                            <p className="text-[9px] uppercase text-text-muted">Mat</p>
-                          </div>
-                          {p.role === 'BOWL' ? (
-                            <>
-                              <div>
-                                <p className="font-display text-xs font-bold text-cyan tabular-nums">{rec.wickets}</p>
-                                <p className="text-[9px] uppercase text-text-muted">Wkts</p>
-                              </div>
-                              <div>
-                                <p className="font-display text-xs font-bold text-text-primary tabular-nums">{rec.econ || '—'}</p>
-                                <p className="text-[9px] uppercase text-text-muted">Econ</p>
-                              </div>
-                            </>
-                          ) : (
-                            <>
-                              <div>
-                                <p className="font-display text-xs font-bold text-text-primary tabular-nums">{rec.runs.toLocaleString()}</p>
-                                <p className="text-[9px] uppercase text-text-muted">Runs</p>
-                              </div>
-                              <div>
-                                <p className="font-display text-xs font-bold text-turf-bright tabular-nums">{rec.sr || '—'}</p>
-                                <p className="text-[9px] uppercase text-text-muted">SR</p>
-                              </div>
-                            </>
-                          )}
-                        </div>
-
-                        <div className="mt-3 space-y-1 text-[10px]">
-                          {[
-                            { l: 'vs Pace', v: tr.batVsPace },
-                            { l: 'vs Spin', v: tr.batVsSpin },
-                          ].map((row) => (
-                            <div key={row.l} className="flex items-center gap-2">
-                              <span className="w-16 text-text-muted">{row.l}</span>
-                              <div className="flex-1 h-1.5 bg-war rounded-full overflow-hidden">
-                                <div className="h-full bg-turf" style={{ width: `${row.v}%` }} />
-                              </div>
-                              <span className="w-6 text-right font-display font-bold tabular-nums">{row.v}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPopupPlayer(p)
-                            setPopupCanPick(true)
-                          }}
-                          className="inline-flex items-center justify-center gap-1 py-2.5 bg-war-elevated hover:border-gold border border-war-border text-[11px] font-display font-bold uppercase cursor-pointer chamfer-sm"
-                        >
-                          <FileBarChart2 className="h-3.5 w-3.5 text-gold" /> Records
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => pickPlayer(p)}
-                          disabled={pickedXI.length >= squadSize || creditsUsed + p.credits > TEAM_CREDIT_BUDGET}
-                          className="py-2.5 bg-turf hover:bg-turf-bright text-war text-[11px] font-display font-bold uppercase cursor-pointer chamfer-sm disabled:opacity-40 disabled:cursor-not-allowed"
-                        >
-                          {creditsUsed + p.credits > TEAM_CREDIT_BUDGET ? 'Over Budget' : `Add (${p.credits.toFixed(1)})`}
-                        </button>
-                      </div>
-                    </article>
-                  )
-                })}
-              </div>
-            )}
-
-            {pickedXI.length > 0 && (
-              <div className="war-panel chamfer p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                  <p className="font-display text-xs font-bold uppercase tracking-widest text-text-muted">
-                    Picked Squad ({pickedXI.length}/{squadSize} · Used {creditsUsed.toFixed(1)} Cr · Click × to Remove & Refund!)
-                  </p>
-                  {pickedXI.length >= 11 && (
-                    <button
-                      type="button"
-                      onClick={() => setStage('TACTICS')}
-                      className="px-3 py-1 bg-turf text-war font-display text-[11px] font-bold uppercase cursor-pointer chamfer-sm"
-                    >
-                      Proceed to Arrange →
-                    </button>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {pickedXI.map((p) => (
-                    <div
-                      key={p.id}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-war border border-war-border text-xs chamfer-sm"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPopupPlayer(p)
-                          setPopupCanPick(false)
-                        }}
-                        className="hover:text-turf-bright cursor-pointer"
-                      >
-                        <strong className="text-turf-bright mr-1">{p.role}</strong>
-                        {p.shortName} <span className="text-[10px] text-gold">({p.credits.toFixed(1)}Cr)</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removePlayer(p.id)}
-                        aria-label={`Remove ${p.name}`}
-                        className="text-cherry hover:bg-cherry-soft p-0.5 rounded cursor-pointer"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         )}
 
@@ -981,6 +664,23 @@ export function HomePage() {
                   className="px-4 py-2.5 bg-war-elevated border border-war-border hover:border-turf text-xs font-display font-bold uppercase cursor-pointer chamfer-sm"
                 >
                   Auto-slot Best Positions
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadPlayingXIPdf({
+                      teamName: userTeamMeta.name,
+                      managerName: userTeamMeta.managerName,
+                      format: activeConfig.format,
+                      stadiumName: activeConfig.condition.pitchName,
+                      squad: pickedXI,
+                      intent,
+                      bowlPlan,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-war border border-gold text-gold hover:bg-turf-soft text-xs font-display font-bold uppercase cursor-pointer chamfer-sm"
+                >
+                  <Download className="h-4 w-4" /> Download PDF
                 </button>
                 <button
                   type="button"
