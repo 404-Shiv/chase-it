@@ -2,19 +2,14 @@ import { Link, useLocation } from 'react-router-dom'
 import { Target, Trophy, Info } from 'lucide-react'
 import { CricketLogo } from './CricketLogo'
 
-interface HeaderProps {
-  /** Optional callback to open Play setup directly from landing */
-  onPlayClick?: () => void
-}
-
 /**
  * Minimal daylight header matching the reference layout:
  * Left: Pink Leather Ball emblem + `build by "vihS"[::-1]` pill
  * Right corner: ONLY `Players Record`, `About`, and `Play`!
  */
-export function Header({ onPlayClick }: HeaderProps) {
+export function Header() {
   const { pathname } = useLocation()
-  const isHome = pathname === '/'
+  const isPlay = pathname === '/play' || pathname === '/room'
   const isPlayers = pathname === '/players' || pathname === '/leaderboards'
   const isAbout = pathname === '/about'
 
@@ -63,22 +58,16 @@ export function Header({ onPlayClick }: HeaderProps) {
             >
               About
             </Link>
-            {isHome && onPlayClick ? (
-              <button
-                type="button"
-                onClick={onPlayClick}
-                className="px-5 py-2 bg-text-primary hover:bg-gold text-war font-display text-xs font-bold uppercase tracking-wider transition-colors chamfer-sm shadow-md"
-              >
-                Play
-              </button>
-            ) : (
-              <Link
-                to="/?play=1"
-                className="px-5 py-2 bg-text-primary hover:bg-gold text-war font-display text-xs font-bold uppercase tracking-wider transition-colors chamfer-sm shadow-md"
-              >
-                Play
-              </Link>
-            )}
+            <Link
+              to="/play"
+              className={`px-5 py-2 font-display text-xs font-bold uppercase tracking-wider transition-colors chamfer-sm shadow-md ${
+                isPlay
+                  ? 'bg-gold text-white'
+                  : 'bg-text-primary hover:bg-gold text-war'
+              }`}
+            >
+              Play
+            </Link>
           </nav>
 
           {/* Compact Mobile Header Action */}
@@ -98,7 +87,7 @@ export function Header({ onPlayClick }: HeaderProps) {
       >
         <div className="grid grid-cols-3">
           {[
-            { to: '/?play=1', label: 'Play', icon: Target, active: isHome },
+            { to: '/play', label: 'Play', icon: Target, active: isPlay },
             { to: '/players', label: 'Players Record', icon: Trophy, active: isPlayers },
             { to: '/about', label: 'About', icon: Info, active: isAbout },
           ].map((l) => {

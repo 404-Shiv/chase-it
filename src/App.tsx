@@ -1,29 +1,34 @@
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import { Header } from './components/Header'
 import { CricketLogo } from './components/CricketLogo'
 import { CricketFieldBg } from './components/CricketFieldBg'
+import { LandingPage } from './pages/LandingPage'
 import { HomePage } from './pages/HomePage'
 import { RoomPage } from './pages/RoomPage'
+import { DualPage } from './pages/DualPage'
 import { PlayersPage } from './pages/PlayersPage'
 import { AboutPage } from './pages/AboutPage'
 
-export function App() {
+function AppShell() {
+  const { pathname } = useLocation()
+  const isLanding = pathname === '/'
+
   return (
-    <BrowserRouter>
-      {/* Daylight Animated Low-Poly Stadium with Crowd & Live Cricket Match (ZERO BLUE!) */}
-      <CricketFieldBg />
-      <div className="min-h-screen flex flex-col bg-transparent text-text-primary pb-16 md:pb-0">
-        <Header />
-        <div className="flex-1">
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/room" element={<RoomPage />} />
-            <Route path="/players" element={<PlayersPage />} />
-            <Route path="/leaderboards" element={<PlayersPage />} />
-            <Route path="/about" element={<AboutPage />} />
-            <Route path="*" element={<HomePage />} />
-          </Routes>
-        </div>
+    <div className={`flex flex-col bg-transparent text-text-primary ${isLanding ? 'h-screen overflow-hidden' : 'min-h-screen pb-16 md:pb-0'}`}>
+      <Header />
+      <div className="flex-1 min-h-0">
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/play" element={<HomePage />} />
+          <Route path="/room" element={<RoomPage />} />
+          <Route path="/dual" element={<DualPage />} />
+          <Route path="/players" element={<PlayersPage />} />
+          <Route path="/leaderboards" element={<PlayersPage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="*" element={<LandingPage />} />
+        </Routes>
+      </div>
+      {!isLanding && (
         <footer className="cricket-seam-top bg-war/85 backdrop-blur-md py-4 px-4">
           <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-text-muted">
             <div className="flex items-center gap-2 text-center sm:text-left">
@@ -35,7 +40,17 @@ export function App() {
             </Link>
           </div>
         </footer>
-      </div>
+      )}
+    </div>
+  )
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      {/* Daylight Animated Low-Poly Stadium with Crowd & Live Cricket Match (ZERO BLUE!) */}
+      <CricketFieldBg />
+      <AppShell />
     </BrowserRouter>
   )
 }
