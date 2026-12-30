@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
-  Trophy, Users, Copy, Check, Play, FileBarChart2, Cpu, RotateCcw, Award, X, Lock, Unlock, UserX,
+  Trophy, Users, Copy, Check, Play, Cpu, RotateCcw, Award, Lock, Unlock, UserX,
+  ArrowUp, ArrowDown, GripVertical, Download, CheckCircle2, Clock,
 } from 'lucide-react'
 import {
   ALL_IPL_TEAMS,
@@ -12,9 +13,10 @@ import {
   INDIA_STADIUMS,
   ROOM_TEAMS,
 } from '../data/indiaConditions'
-import { ROLE_LABELS } from '../data/players'
 import type {
   AnalystReport,
+  BattingIntent,
+  BowlingPlan,
   Difficulty,
   GameConfig,
   GameFormat,
@@ -27,26 +29,36 @@ import type {
 import {
   autoOrderPlayingXI,
   buildAiPlayingXI,
-  generateCountryRandomPack,
-  getAvailableCountries,
   getCreditsUsed,
-  pickRandomCountry,
+  getXIWarnings,
   TEAM_CREDIT_BUDGET,
 } from '../engine/draftEngine'
-import { formatPosShort, getPositionRangeForFormat } from '../engine/positions'
+import { computeTeamPositionFitAvg, evaluateSlotFit, formatPosShort } from '../engine/positions'
+import { ROLE_LABELS } from '../data/players'
+import { downloadPlayingXIPdf } from '../utils/exportPlayingXIPdf'
 import { generateRoomCode } from '../engine/rng'
 import { runRoundRobinTournament } from '../engine/roomEngine'
 import { buildAnalystReport } from '../engine/analystEngine'
 import { Mascot3D } from '../components/Mascot3D'
 import { PlayerRecordsPopup } from '../components/PlayerRecordsPopup'
 import { WinProbChart } from '../components/WinProbChart'
-import { CountryRoulette } from '../components/CountryRoulette'
-import { LiveScoreboardSim } from '../components/LiveScoreboardSim'
 import { MatchScorecard } from '../components/MatchScorecard'
 import { StatsCorner } from '../components/StatsCorner'
 import { AnalystLabModal } from '../components/AnalystLabModal'
+import { EraDraftPicker } from '../components/EraDraftPicker'
+import { DEFAULT_ROOM_SETTINGS, RoomGameSettingsPanel } from '../components/RoomGameSettingsPanel'
+import type { RoomGameSettings } from '../data/types'
+import { LiveScoreboardSim } from '../components/LiveScoreboardSim'
 
-type RoomStage = 'LOBBY' | 'DRAFT' | 'PLAYING' | 'RESULTS'
+type RoomStage = 'LOBBY' | 'DRAFT' | 'ARRANGE' | 'PLAYING' | 'RESULTS'
+
+interface RoomSeat {
+  teamId: string
+  playerName: string | null
+  isHost?: boolean
+  clientId?: string
+  ready?: boolean
+}
 
 export function RoomPage() {
   const [params, setParams] = useSearchParams()
@@ -55,19 +67,25 @@ export function RoomPage() {
   const [humanName, setHumanName] = useState(params.get('name') || '')
   const [customTeamName, setCustomTeamName] = useState('')
 
-  // Free-Pick Team Seats (NO FIFO!): each human picks/switches freely; Host can kick; must Confirm before drafting!
-  const [seats, setSeats] = useState<Array<{ teamId: string; playerName: string | null; isHost?: boolean; clientId?: string }>>(() =>
+  // Editable Room Capacity (2–10) & No-AI toggle!
+  const [roomCapacity, setRoomCapacity] = useState<number>(6)
+  const [fillWithAi, setFillWithAi] = useState<boolean>(false)
+
+  // Free-Pick Team Seats with Ready status: Host can edit capacity, kick players, and start ONLY once ALL are Ready!
+  const [seats, setSeats] = useState<RoomSeat[]>(() =>
     ROOM_TEAMS.map((t, i) => ({
       teamId: t.id,
       playerName: i === 0 ? (params.get('name') || 'Host') : null,
       isHost: i === 0,
       clientId: i === 0 ? 'host' : undefined,
+      ready: false,
     })),
   )
   const [teamsConfirmed, setTeamsConfirmed] = useState(false)
   const [myTeamId, setMyTeamId] = useState<string>(ROOM_TEAMS[0].id)
   const [isHost] = useState<boolean>(() => params.get('join') !== '1')
   const [clientId] = useState<string>(() => (params.get('join') === '1' ? `p-${Math.random().toString(36).slice(2, 7)}` : 'host'))
+  const [kickedNotice, setKickedNotice] = useState(false)
 
   // Mandatory Pre-Room Settings
   const [scoreBasis, setScoreBasis] = useState<ScoreBasis>(
@@ -80,14 +98,22 @@ export function RoomPage() {
     (['EASY', 'MEDIUM', 'HARD'].includes(params.get('difficulty') ?? '') ? params.get('difficulty') : 'MEDIUM') as Difficulty,
   )
   const [stadiumId, setStadiumId] = useState<string>(INDIA_STADIUMS[0].id)
+  const [settings, setSettings] = useState<RoomGameSettings>(DEFAULT_ROOM_SETTINGS)
 
   const [stage, setStage] = useState<RoomStage>('LOBBY')
   const [pickedXI, setPickedXI] = useState<Player[]>([])
-  const [spinNonce, setSpinNonce] = useState(0)
-  const [isSpinning, setIsSpinning] = useState(false)
-  const [manualCountry, setManualCountry] = useState<string | null>(null)
+  const [intent, setIntent] = useState<BattingIntent>('BALANCED')
+  const [bowlPlan, setBowlPlan] = useState<BowlingPlan>('BALANCED')
+  const [dragIdx, setDragIdx] = useState<number | null>(null)
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null)
   const [tournament, setTournament] = useState<RoomTournamentResult | null>(null)
   const [liveMatchIdx, setLiveMatchIdx] = useState<number>(0)
+  const [leagueSimIdx, setLeagueSimIdx] = useState<number>(0)
+  const [leagueSimPct, setLeagueSimPct] = useState<number>(0)
+  const [leagueSimLocked, setLeagueSimLocked] = useState<boolean>(false)
+  const [showQualifiers, setShowQualifiers] = useState<boolean>(false)
+  const [leagueFilter, setLeagueFilter] = useState<'ALL' | 'MINE'>('ALL')
+  const [expandedLeagueId, setExpandedLeagueId] = useState<string | null>(null)
   const [activeMatchIdx, setActiveMatchIdx] = useState<number>(0)
   const [roomAnalyst, setRoomAnalyst] = useState<AnalystReport | null>(null)
   const [analystOpen, setAnalystOpen] = useState(false)
@@ -97,22 +123,35 @@ export function RoomPage() {
 
   const condition = useMemo(() => buildConditionFromStadium(stadiumId), [stadiumId])
 
-  const roomRoster: RoomTeamMeta[] = useMemo(() => {
-    return seats.map((seat, i) => {
-      const base = ALL_IPL_TEAMS.find((t) => t.id === seat.teamId) ?? ROOM_TEAMS[i]
-      const isMe = seat.clientId === clientId
-      if (seat.playerName) {
-        if (format === 'IPL') return { ...base, managerName: seat.playerName, isHuman: isMe || Boolean(seat.isHost) }
-        const label = isMe ? (customTeamName.trim() || `${seat.playerName} XI`) : `${seat.playerName} XI`
-        const code = label.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() || base.shortCode
-        return { ...base, name: label, shortCode: code, managerName: seat.playerName, isHuman: isMe || Boolean(seat.isHost) }
-      }
-      if (format === 'IPL') return { ...base, managerName: 'AI', isHuman: false }
-      return { ...base, name: `AI Team ${i}`, shortCode: `AI${i}`, managerName: 'AI', isHuman: false }
-    })
-  }, [seats, clientId, humanName, customTeamName, format])
+  // Visible seats strictly respect Room Capacity (2–10)!
+  const activeSeats = useMemo(() => seats.slice(0, roomCapacity), [seats, roomCapacity])
+  const joinedHumanSeats = useMemo(() => activeSeats.filter((s) => Boolean(s.playerName)), [activeSeats])
+  const unreadyCount = useMemo(() => joinedHumanSeats.filter((s) => !s.ready).length, [joinedHumanSeats])
+  const mySeat = useMemo(() => activeSeats.find((s) => s.clientId === clientId), [activeSeats, clientId])
+  const expectedTeamsCount = fillWithAi ? roomCapacity : joinedHumanSeats.length
+  const allReadyToStart = joinedHumanSeats.length > 0 && unreadyCount === 0 && expectedTeamsCount >= 2
 
-  // Real-time BroadcastChannel sync for free-pick team switching, host kick, and Confirm Teams lock!
+  // Active participating teams (when fillWithAi is OFF => ZERO AI teams!)
+  // Every seat gets a guaranteed UNIQUE `id` so no two teams can ever merge or overwrite!
+  const roomRoster: RoomTeamMeta[] = useMemo(() => {
+    const chosenSeats = fillWithAi ? activeSeats : joinedHumanSeats
+    return chosenSeats.map((seat, i) => {
+      const base = ALL_IPL_TEAMS.find((t) => t.id === seat.teamId) ?? ROOM_TEAMS[i % ROOM_TEAMS.length]
+      const uniqueId = `${base.id}-s${i}`
+      const isMe = seat.clientId === clientId
+      const displayMgr = isMe && humanName.trim() ? humanName.trim() : seat.playerName
+      if (displayMgr) {
+        if (format === 'IPL') return { ...base, id: uniqueId, managerName: displayMgr, isHuman: true }
+        const label = isMe ? (customTeamName.trim() || `${displayMgr} XI`) : `${displayMgr} XI`
+        const code = label.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() || base.shortCode
+        return { ...base, id: uniqueId, name: label, shortCode: code, managerName: displayMgr, isHuman: true }
+      }
+      if (format === 'IPL') return { ...base, id: uniqueId, managerName: 'AI', isHuman: false }
+      return { ...base, id: uniqueId, name: `AI Team ${i + 1}`, shortCode: `AI${i + 1}`, managerName: 'AI', isHuman: false }
+    })
+  }, [activeSeats, joinedHumanSeats, fillWithAi, clientId, humanName, customTeamName, format])
+
+  // Real-time BroadcastChannel sync for capacity, No-AI toggle, Ready state, team switching, and host kick!
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') return
     const ch = new BroadcastChannel(`chaseit-10room-${roomCode}`)
@@ -125,49 +164,116 @@ export function RoomPage() {
       if (msg.type === 'SEATS_SYNC' && Array.isArray(msg.seats)) {
         setSeats(msg.seats)
         setTeamsConfirmed(Boolean(msg.confirmed))
-        setSyncedMembers(msg.seats.filter((s: { playerName: string | null }) => Boolean(s.playerName)).length)
+        if (typeof msg.capacity === 'number') setRoomCapacity(msg.capacity)
+        if (typeof msg.fillWithAi === 'boolean') setFillWithAi(msg.fillWithAi)
+        setSyncedMembers(msg.seats.slice(0, msg.capacity ?? roomCapacity).filter((s: RoomSeat) => Boolean(s.playerName)).length)
+      } else if (msg.type === 'KICK' && msg.clientId === clientId && !isHost) {
+        setKickedNotice(true)
       } else if (msg.type === 'JOIN' && isHost) {
         setSeats((prev) => {
           const already = prev.some((s) => s.clientId === msg.clientId)
           if (already) return prev
-          const freeIdx = prev.findIndex((s) => !s.playerName && s.teamId === msg.teamId)
-          const idx = freeIdx >= 0 ? freeIdx : prev.findIndex((s) => !s.playerName)
+          const freeIdx = prev.slice(0, roomCapacity).findIndex((s) => !s.playerName && s.teamId === msg.teamId)
+          const idx = freeIdx >= 0 ? freeIdx : prev.slice(0, roomCapacity).findIndex((s) => !s.playerName)
           if (idx < 0) return prev
-          const next = prev.map((s, k) => (k === idx ? { ...s, playerName: msg.name, clientId: msg.clientId } : s))
-          ch.postMessage({ type: 'SEATS_SYNC', seats: next, confirmed: teamsConfirmed })
-          setSyncedMembers(next.filter((s) => Boolean(s.playerName)).length)
+          const next = prev.map((s, k) => (k === idx ? { ...s, playerName: msg.name, clientId: msg.clientId, ready: false } : s))
+          ch.postMessage({ type: 'SEATS_SYNC', seats: next, confirmed: teamsConfirmed, capacity: roomCapacity, fillWithAi })
+          setSyncedMembers(next.slice(0, roomCapacity).filter((s) => Boolean(s.playerName)).length)
           return next
         })
       } else if (msg.type === 'SWITCH_TEAM' && isHost) {
         setSeats((prev) => {
-          const alreadyUsed = prev.some((s) => s.teamId === msg.newTeamId && s.playerName && s.clientId !== msg.clientId)
-          if (alreadyUsed) return prev
-          const next = prev.map((s) => (s.clientId === msg.clientId ? { ...s, teamId: msg.newTeamId } : s))
-          ch.postMessage({ type: 'SEATS_SYNC', seats: next, confirmed: teamsConfirmed })
+          const myIdx = prev.findIndex((s) => s.clientId === msg.clientId)
+          if (myIdx < 0) return prev
+          const oldTeamId = prev[myIdx].teamId
+          const otherIdx = prev.findIndex((s, i) => i !== myIdx && s.teamId === msg.newTeamId)
+          // Never allow taking a team held by another human player!
+          if (otherIdx >= 0 && prev[otherIdx].playerName) return prev
+          const next = prev.map((s, i) => {
+            if (i === myIdx) return { ...s, teamId: msg.newTeamId, ready: false }
+            // Swap old team into the empty/AI seat so NO TWO SEATS share a teamId!
+            if (i === otherIdx) return { ...s, teamId: oldTeamId }
+            return s
+          })
+          ch.postMessage({ type: 'SEATS_SYNC', seats: next, confirmed: teamsConfirmed, capacity: roomCapacity, fillWithAi })
+          return next
+        })
+      } else if (msg.type === 'READY_TOGGLE' && isHost) {
+        setSeats((prev) => {
+          const next = prev.map((s) => (s.clientId === msg.clientId ? { ...s, ready: Boolean(msg.ready) } : s))
+          ch.postMessage({ type: 'SEATS_SYNC', seats: next, confirmed: teamsConfirmed, capacity: roomCapacity, fillWithAi })
           return next
         })
       }
     }
     return () => ch.close()
-  }, [roomCode, isHost, clientId, humanName, myTeamId, teamsConfirmed])
+  }, [roomCode, isHost, clientId, humanName, myTeamId, teamsConfirmed, roomCapacity, fillWithAi])
 
-  function broadcastSeats(nextSeats: typeof seats, confirmed = teamsConfirmed) {
+  function broadcastSeats(nextSeats: RoomSeat[], confirmed = teamsConfirmed, cap = roomCapacity, ai = fillWithAi) {
     if (typeof BroadcastChannel !== 'undefined') {
       const ch = new BroadcastChannel(`chaseit-10room-${roomCode}`)
-      ch.postMessage({ type: 'SEATS_SYNC', seats: nextSeats, confirmed })
+      ch.postMessage({ type: 'SEATS_SYNC', seats: nextSeats, confirmed, capacity: cap, fillWithAi: ai })
       ch.close()
     }
-    setSyncedMembers(nextSeats.filter((s) => Boolean(s.playerName)).length)
+    setSyncedMembers(nextSeats.slice(0, cap).filter((s) => Boolean(s.playerName)).length)
+  }
+
+  function handleCapacityChange(nextCap: number) {
+    if (!isHost || teamsConfirmed) return
+    const clamped = Math.max(2, Math.min(10, nextCap))
+    setRoomCapacity(clamped)
+    broadcastSeats(seats, teamsConfirmed, clamped, fillWithAi)
+  }
+
+  function handleToggleFillAi() {
+    if (!isHost || teamsConfirmed) return
+    const nextAi = !fillWithAi
+    setFillWithAi(nextAi)
+    broadcastSeats(seats, teamsConfirmed, roomCapacity, nextAi)
+  }
+
+  function handleToggleReady(seatIdx?: number) {
+    if (seatIdx !== undefined) {
+      if (!isHost && seats[seatIdx]?.clientId !== clientId) return
+      setSeats((prev) => {
+        const next = prev.map((s, i) => (i === seatIdx ? { ...s, ready: !s.ready } : s))
+        broadcastSeats(next)
+        return next
+      })
+      return
+    }
+    const nextVal = !(mySeat?.ready)
+    if (isHost) {
+      setSeats((prev) => {
+        const next = prev.map((s) => (s.clientId === clientId ? { ...s, ready: nextVal } : s))
+        broadcastSeats(next)
+        return next
+      })
+    } else if (typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel(`chaseit-10room-${roomCode}`)
+      ch.postMessage({ type: 'READY_TOGGLE', clientId, ready: nextVal })
+      ch.close()
+    }
   }
 
   function handleSwitchMyTeam(newTeamId: string) {
     if (teamsConfirmed) return
-    const takenByOther = seats.some((s) => s.teamId === newTeamId && s.playerName && s.clientId !== clientId)
+    const takenByOther = activeSeats.some((s) => s.teamId === newTeamId && s.playerName && s.clientId !== clientId)
     if (takenByOther) return
     setMyTeamId(newTeamId)
     if (isHost) {
       setSeats((prev) => {
-        const next = prev.map((s) => (s.clientId === clientId ? { ...s, teamId: newTeamId } : s))
+        const myIdx = prev.findIndex((s) => s.clientId === clientId)
+        if (myIdx < 0) return prev
+        const oldTeamId = prev[myIdx].teamId
+        const otherIdx = prev.findIndex((s, i) => i !== myIdx && s.teamId === newTeamId)
+        if (otherIdx >= 0 && prev[otherIdx].playerName) return prev
+        const next = prev.map((s, i) => {
+          if (i === myIdx) return { ...s, teamId: newTeamId }
+          // Cleanly swap old team into the empty/AI seat so zero duplicate teamIds exist!
+          if (i === otherIdx) return { ...s, teamId: oldTeamId }
+          return s
+        })
         broadcastSeats(next)
         return next
       })
@@ -180,8 +286,14 @@ export function RoomPage() {
 
   function handleHostKick(seatIndex: number) {
     if (!isHost || seatIndex === 0) return
+    const kickedClient = seats[seatIndex]?.clientId
+    if (kickedClient && typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel(`chaseit-10room-${roomCode}`)
+      ch.postMessage({ type: 'KICK', clientId: kickedClient })
+      ch.close()
+    }
     setSeats((prev) => {
-      const next = prev.map((s, i) => (i === seatIndex ? { ...s, playerName: null, clientId: undefined } : s))
+      const next = prev.map((s, i) => (i === seatIndex ? { ...s, playerName: null, clientId: undefined, ready: false } : s))
       broadcastSeats(next)
       return next
     })
@@ -189,13 +301,13 @@ export function RoomPage() {
 
   function handleAddLocalFriend() {
     if (teamsConfirmed) return
-    const freeIdx = seats.findIndex((s) => !s.playerName)
+    const freeIdx = seats.slice(0, roomCapacity).findIndex((s) => !s.playerName)
     if (freeIdx < 0) return
-    const friendName = window.prompt('Enter player name joining this room:')?.trim()
+    const friendName = window.prompt(`Enter player name joining this room (${joinedHumanSeats.length}/${roomCapacity}):`)?.trim()
     if (!friendName) return
     setSeats((prev) => {
       const next = prev.map((s, i) =>
-        i === freeIdx ? { ...s, playerName: friendName, clientId: `local-${Date.now()}` } : s,
+        i === freeIdx ? { ...s, playerName: friendName, clientId: `local-${Date.now()}`, ready: false } : s,
       )
       broadcastSeats(next)
       return next
@@ -205,7 +317,7 @@ export function RoomPage() {
   function handleSeatTeamChange(seatIndex: number, newTeamId: string) {
     if (teamsConfirmed) return
     setSeats((prev) => {
-      const usedElsewhere = prev.some((s, i) => i !== seatIndex && s.teamId === newTeamId)
+      const usedElsewhere = prev.slice(0, roomCapacity).some((s, i) => i !== seatIndex && s.teamId === newTeamId)
       if (usedElsewhere) return prev
       const next = prev.map((s, i) => (i === seatIndex ? { ...s, teamId: newTeamId } : s))
       broadcastSeats(next)
@@ -214,6 +326,8 @@ export function RoomPage() {
   }
 
   function toggleConfirmTeams() {
+    if (!isHost) return
+    if (!allReadyToStart && !teamsConfirmed) return
     const nextVal = !teamsConfirmed
     setTeamsConfirmed(nextVal)
     broadcastSeats(seats, nextVal)
@@ -223,41 +337,28 @@ export function RoomPage() {
   const overseasCount = pickedXI.filter((p) => p.isOverseas).length
   const squadSize = FORMAT_META[format].squadSize
   const overseasCap = FORMAT_META[format].overseasCap
-  const iplOverseasLocked = overseasCap !== null && overseasCount >= overseasCap
-
-  const availableCountries = useMemo(
-    () => getAvailableCountries(pickedIds, scoreBasis, format, overseasCount),
-    [pickedIds, scoreBasis, format, overseasCount],
-  )
-  const landedCountry = useMemo(() => {
-    if (stage !== 'DRAFT' || pickedXI.length >= squadSize) return 'India'
-    if (iplOverseasLocked) return 'India'
-    if (manualCountry && availableCountries.includes(manualCountry)) return manualCountry
-    return pickRandomCountry(pickedIds, scoreBasis, roomCode, pickedXI.length, spinNonce, format, overseasCount)
-  }, [stage, pickedIds, scoreBasis, roomCode, pickedXI.length, squadSize, spinNonce, format, overseasCount, iplOverseasLocked, manualCountry, availableCountries])
-
   const creditsUsed = getCreditsUsed(pickedXI)
-  const creditsLeft = Math.round((TEAM_CREDIT_BUDGET - creditsUsed) * 10) / 10
-
-  const currentPack = useMemo(() => {
-    if (stage !== 'DRAFT' || pickedXI.length >= squadSize) return []
-    return generateCountryRandomPack(landedCountry, pickedIds, scoreBasis, roomCode, pickedXI.length, spinNonce, format, overseasCount)
-  }, [stage, landedCountry, pickedIds, scoreBasis, roomCode, pickedXI.length, squadSize, spinNonce, format, overseasCount])
 
   // Free-pick handled via handleSwitchMyTeam / handleSeatTeamChange above!
 
+  function swapSlots(from: number, to: number) {
+    if (from === to || from < 0 || to < 0 || from >= pickedXI.length || to >= pickedXI.length) return
+    const copy = [...pickedXI]
+    ;[copy[from], copy[to]] = [copy[to], copy[from]]
+    setPickedXI(copy)
+  }
+
   function startRoomDraft() {
-    if (!teamsConfirmed) return
+    if (!allReadyToStart) return
     setSeats((prev) => prev.map((s, i) => (i === 0 ? { ...s, playerName: humanName.trim() || 'Player' } : s)))
     setParams({ room: roomCode, format, difficulty, basis: scoreBasis, name: humanName.trim() || 'Player' })
     setPickedXI([])
     setTournament(null)
-    setSpinNonce(1)
-    setIsSpinning(true)
     setStage('DRAFT')
   }
 
   function simulateAll10RoundRobin(userXI: Player[]) {
+    if (roomRoster.length < 2) return
     const config: GameConfig = {
       mode: 'ROOM',
       format,
@@ -265,20 +366,29 @@ export function RoomPage() {
       scoreBasis,
       condition,
       roomCode,
+      settings,
     }
-    const orderedUser = autoOrderPlayingXI(userXI, format)
-    const humanIds = new Set(orderedUser.map((p) => p.id))
-    const teams: TeamSetup[] = roomRoster.map((meta, idx) => ({
-      meta,
-      xi: idx === 0 ? orderedUser : buildAiPlayingXI(scoreBasis, format, difficulty, condition, `${roomCode}-t-${idx}`, humanIds),
-      intent: 'BALANCED',
-      bowlPlan: 'BALANCED',
-    }))
+    const orderedUser = userXI.slice(0, 11)
+    // Exclude ALL already-drafted players (human XI + every previous AI team!) so zero players duplicate!
+    const takenIds = new Set(orderedUser.map((p) => p.id))
+    const teams: TeamSetup[] = roomRoster.map((meta, idx) => {
+      if (idx === 0) {
+        return { meta, xi: orderedUser, intent, bowlPlan }
+      }
+      const aiXI = buildAiPlayingXI(scoreBasis, format, difficulty, condition, `${roomCode}-t-${idx}`, takenIds)
+      for (const pl of aiXI) takenIds.add(pl.id)
+      return { meta, xi: aiXI, intent: 'BALANCED', bowlPlan: 'BALANCED' }
+    })
 
-    // Pure 10-Team IPL-Format Tournament (14 matches per team = 70 league matches, NO pools!)
+    // Balanced Round-Robin Tournament for ANY team count (2–10, NO AI if toggled off!)
     const result = runRoundRobinTournament(teams, config, `${roomCode}-${Date.now().toString(36).slice(-4)}`)
     setTournament(result)
     setLiveMatchIdx(0)
+    setLeagueSimIdx(0)
+    setLeagueSimPct(0)
+    setLeagueSimLocked(false)
+    setShowQualifiers(false)
+    setExpandedLeagueId(null)
     setActiveMatchIdx(0)
 
     const userTeam = teams[0]
@@ -299,13 +409,7 @@ export function RoomPage() {
     if (pickedXI.length >= squadSize || pickedIds.has(p.id)) return
     if (creditsUsed + p.credits > TEAM_CREDIT_BUDGET) return
     if (overseasCap !== null && p.isOverseas && overseasCount >= overseasCap) return
-    const next = [...pickedXI, p]
-    setPickedXI(next)
-    if (next.length < squadSize) {
-      setManualCountry(null)
-      setSpinNonce((n) => n + 1)
-      setIsSpinning(true)
-    }
+    setPickedXI([...pickedXI, p])
   }
 
   function removePlayer(id: string) {
@@ -315,7 +419,7 @@ export function RoomPage() {
   function quickAutoDraftAndSimulate() {
     const xi = buildAiPlayingXI(scoreBasis, format, difficulty, condition, `${roomCode}-quick-user`)
     setPickedXI(xi)
-    simulateAll10RoundRobin(xi)
+    setStage('ARRANGE')
   }
 
   function copyLink() {
@@ -324,6 +428,39 @@ export function RoomPage() {
     setCopied(true)
     setTimeout(() => setCopied(false), 1800)
   }
+
+  const leagueAllDone = Boolean(tournament && leagueSimIdx >= tournament.matches.length)
+
+  // Fast 1-second per-match animated league simulation (strictly local to each player!)
+  useEffect(() => {
+    if (stage !== 'PLAYING' || showQualifiers || !tournament || leagueAllDone) return
+
+    const DURATION_MS = 900
+    const HOLD_WON_MS = 100
+    const TICK_MS = 50
+    const start = Date.now()
+    setLeagueSimPct(0)
+    setLeagueSimLocked(false)
+
+    let holdTimer = 0
+    const iv = window.setInterval(() => {
+      const elapsed = Date.now() - start
+      const pct = Math.min(100, Math.round((elapsed / DURATION_MS) * 100))
+      setLeagueSimPct(pct)
+      if (elapsed >= DURATION_MS) {
+        window.clearInterval(iv)
+        setLeagueSimLocked(true)
+        holdTimer = window.setTimeout(() => {
+          setLeagueSimIdx((idx) => idx + 1)
+        }, HOLD_WON_MS)
+      }
+    }, TICK_MS)
+
+    return () => {
+      window.clearInterval(iv)
+      window.clearTimeout(holdTimer)
+    }
+  }, [stage, showQualifiers, tournament, leagueSimIdx, leagueAllDone])
 
   const inspectedMatch = tournament?.matches[activeMatchIdx]
   const inspectedTeamA = inspectedMatch ? tournament?.standings.find((s) => s.teamId === inspectedMatch.teamAId) : undefined
@@ -335,30 +472,92 @@ export function RoomPage() {
         {/* === LOBBY === */}
         {stage === 'LOBBY' && (
           <div className="space-y-6">
+            {kickedNotice && (
+              <div className="war-panel chamfer-sm p-4 border-gold bg-turf-soft text-center text-sm font-display font-bold uppercase text-gold">
+                You were removed from this room by the Host.
+              </div>
+            )}
             <div className="war-panel chamfer p-6 flex flex-wrap items-center justify-between gap-4">
               <div>
-                <p className="font-display text-xs font-bold uppercase tracking-widest text-cyan flex items-center gap-1.5">
+                <p className="font-display text-xs font-bold uppercase tracking-widest text-gold flex items-center gap-1.5">
                   <Users className="h-4 w-4" />
-                  Room Tournament · Always 10 Teams · 14 Matches/Team (70 League Matches · No Pools)
+                  Room Lobby · {joinedHumanSeats.length}/{roomCapacity} Players · {fillWithAi ? 'AI Fill ON' : 'No AI (Humans Only)'}
                 </p>
                 <h1 className="font-display text-3xl sm:text-4xl font-bold uppercase mt-1">
-                  Who Has the Best Playing XI?
+                  Pick Team, Ready Up &amp; Play
                 </h1>
                 <p className="text-xs text-text-muted mt-1">
-                  Code: <strong className="text-gold tracking-[0.2em]">{roomCode}</strong> · {syncedMembers} human tab(s) synced · AI seats labelled simply as <strong>AI</strong>.
+                  Code: <strong className="text-gold tracking-[0.2em]">{roomCode}</strong> · {syncedMembers} synced · {unreadyCount === 0 ? 'All players Ready!' : `Waiting for ${unreadyCount} player(s) to click Ready`}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => setRoomCode(generateRoomCode())} className="px-3.5 py-2.5 bg-war-elevated border border-war-border text-xs font-display font-bold uppercase cursor-pointer chamfer-sm">
                   New Code
                 </button>
-                  <button type="button" onClick={handleAddLocalFriend} disabled={teamsConfirmed} className="px-3 py-2.5 bg-cyan text-war text-xs font-display font-bold uppercase chamfer-sm disabled:opacity-40">
-                    + Add Player
-                  </button>
-                  <button type="button" onClick={copyLink} className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-gold text-war text-xs font-display font-bold uppercase chamfer-sm">
-                    {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copied ? 'Copied!' : 'Copy Invite Link'}
-                  </button>
+                <button
+                  type="button"
+                  onClick={handleAddLocalFriend}
+                  disabled={teamsConfirmed || joinedHumanSeats.length >= roomCapacity}
+                  className="px-3 py-2.5 bg-text-primary text-war text-xs font-display font-bold uppercase chamfer-sm disabled:opacity-40"
+                >
+                  + Add Player ({joinedHumanSeats.length}/{roomCapacity})
+                </button>
+                <button type="button" onClick={copyLink} className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-gold text-white text-xs font-display font-bold uppercase chamfer-sm">
+                  {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied ? 'Copied!' : 'Copy Invite Link'}
+                </button>
+              </div>
+            </div>
+
+            {/* Room Capacity (2–10), No-AI Mode & Personal Ready Control */}
+            <div className="war-panel chamfer p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+              <div className="md:col-span-5 space-y-1.5">
+                <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">
+                  Room Capacity (Host Editable · 2–10 Players)
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((cap) => (
+                    <button
+                      key={cap}
+                      type="button"
+                      disabled={!isHost || teamsConfirmed}
+                      onClick={() => handleCapacityChange(cap)}
+                      className={`h-8 w-8 font-display text-xs font-bold chamfer-sm border disabled:opacity-50 ${
+                        roomCapacity === cap ? 'bg-gold text-white border-gold' : 'bg-war text-text-primary border-war-border hover:border-gold'
+                      }`}
+                    >
+                      {cap}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="md:col-span-4 space-y-1.5">
+                <p className="font-display text-xs font-bold uppercase tracking-widest text-text-muted">Empty Seats</p>
+                <button
+                  type="button"
+                  disabled={!isHost || teamsConfirmed}
+                  onClick={handleToggleFillAi}
+                  className={`w-full py-2 px-3 font-display text-xs font-bold uppercase chamfer-sm border disabled:opacity-50 ${
+                    !fillWithAi ? 'bg-text-primary text-war border-text-primary' : 'bg-war text-text-primary border-war-border hover:border-gold'
+                  }`}
+                >
+                  {fillWithAi ? 'Fill Empty Seats with AI (ON)' : 'No AI — Humans Only (OFF)'}
+                </button>
+              </div>
+
+              <div className="md:col-span-3 space-y-1.5">
+                <p className="font-display text-xs font-bold uppercase tracking-widest text-text-muted">Your Status</p>
+                <button
+                  type="button"
+                  onClick={() => handleToggleReady()}
+                  className={`w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 font-display text-xs font-bold uppercase chamfer-sm border ${
+                    mySeat?.ready ? 'bg-gold text-white border-gold' : 'bg-war text-text-primary border-gold hover:bg-turf-soft'
+                  }`}
+                >
+                  {mySeat?.ready ? <CheckCircle2 className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
+                  {mySeat?.ready ? 'Ready!' : 'Click Ready'}
+                </button>
               </div>
             </div>
 
@@ -470,55 +669,105 @@ export function RoomPage() {
                 <button
                   type="button"
                   onClick={toggleConfirmTeams}
-                  className={`flex-1 inline-flex items-center justify-center gap-1.5 py-3 font-display text-xs font-bold uppercase chamfer-sm border ${
+                  disabled={!isHost || (!allReadyToStart && !teamsConfirmed)}
+                  className={`flex-1 inline-flex items-center justify-center gap-1.5 py-3 font-display text-xs font-bold uppercase chamfer-sm border disabled:opacity-40 disabled:cursor-not-allowed ${
                     teamsConfirmed
                       ? 'bg-war-elevated text-gold border-gold'
-                      : 'bg-gold text-war border-gold'
+                      : 'bg-text-primary text-war border-text-primary'
                   }`}
                 >
                   {teamsConfirmed ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-                  {teamsConfirmed ? 'Teams Confirmed' : 'Confirm Teams'}
+                  {teamsConfirmed ? 'Teams Locked' : 'Lock Teams'}
                 </button>
                 <button
                   type="button"
                   onClick={startRoomDraft}
-                  disabled={!teamsConfirmed}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-3 bg-turf hover:bg-turf-bright text-war font-display text-xs font-bold uppercase chamfer-sm disabled:opacity-35 disabled:cursor-not-allowed"
+                  disabled={!isHost || !allReadyToStart}
+                  title={!allReadyToStart ? 'Wait until all joined players click Ready (and min 2 teams)' : 'Start room draft'}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-3 bg-gold hover:bg-gold-bright text-white font-display text-xs font-bold uppercase chamfer-sm disabled:opacity-35 disabled:cursor-not-allowed"
                 >
-                  <Play className="h-4 w-4 fill-current" /> Draft Players
+                  <Play className="h-4 w-4 fill-current" /> Start Room
                 </button>
               </div>
+              {!allReadyToStart && (
+                <p className="md:col-span-3 text-[11px] font-display font-bold uppercase text-gold text-right">
+                  {expectedTeamsCount < 2
+                    ? 'Need at least 2 players (or turn AI Fill ON) to start.'
+                    : `Host cannot start yet — waiting for ${unreadyCount} player(s) to click Ready.`}
+                </p>
+              )}
             </div>
 
-            {/* 10 Active Room Seats — Switch Own Team & Host Kick! */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-              {roomRoster.map((t, idx) => {
-                const seat = seats[idx]
+            {/* Room Game Settings (Draft Style, Intent Frequency Every 5/10 Overs, Test f/o & Declare) */}
+            <RoomGameSettingsPanel
+              settings={settings}
+              format={format}
+              disabled={!isHost || teamsConfirmed}
+              onChange={setSettings}
+            />
+
+            {/* Active Room Seats (Respects Capacity 2–10 · Ready Status · Switch Team · Host Kick!) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              {activeSeats.map((seat, idx) => {
+                const base = ALL_IPL_TEAMS.find((t) => t.id === seat.teamId) ?? ROOM_TEAMS[idx % ROOM_TEAMS.length]
                 const hasHuman = Boolean(seat.playerName)
+                const label = hasHuman
+                  ? format === 'IPL'
+                    ? base.name
+                    : seat.clientId === clientId
+                      ? customTeamName.trim() || `${seat.playerName} XI`
+                      : `${seat.playerName} XI`
+                  : fillWithAi
+                    ? format === 'IPL'
+                      ? base.name
+                      : `AI Team ${idx + 1}`
+                    : 'Open Seat'
+
                 return (
-                  <div key={`${t.id}-${idx}`} className={`war-panel chamfer-sm p-3.5 space-y-2 ${seat.isHost ? 'border-turf' : hasHuman ? 'border-cyan' : ''}`}>
+                  <div
+                    key={`${seat.teamId}-${idx}`}
+                    className={`war-panel chamfer-sm p-3.5 space-y-2 ${
+                      seat.ready ? 'border-gold ring-1 ring-gold/40' : seat.isHost ? 'border-text-primary' : hasHuman ? 'border-war-border' : 'opacity-65 border-dashed'
+                    }`}
+                  >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="px-2 py-0.5 text-[10px] font-display font-bold text-war chamfer-sm" style={{ backgroundColor: t.primaryColor }}>
-                        {t.shortCode}
+                      <span className="px-2 py-0.5 text-[10px] font-display font-bold text-white chamfer-sm" style={{ backgroundColor: hasHuman || fillWithAi ? base.primaryColor : '#6B615A' }}>
+                        {hasHuman || fillWithAi ? base.shortCode : `#${idx + 1}`}
                       </span>
                       <div className="flex items-center gap-1">
-                        <span className="text-[10px] font-display uppercase text-text-muted truncate max-w-[70px]">
-                          {seat.isHost ? `${humanName.trim() || 'Host'} ★` : seat.playerName ?? 'AI'}
+                        <span className="text-[10px] font-display uppercase text-text-muted truncate max-w-[75px]">
+                          {seat.isHost ? `${humanName.trim() || 'Host'} ★` : seat.playerName ?? (fillWithAi ? 'AI' : 'Empty')}
                         </span>
                         {isHost && hasHuman && !seat.isHost && (
                           <button
                             type="button"
                             onClick={() => handleHostKick(idx)}
                             title={`Kick ${seat.playerName}`}
-                            className="p-0.5 text-cherry hover:bg-cherry-soft rounded"
+                            className="p-0.5 text-gold hover:bg-turf-soft rounded cursor-pointer"
                           >
                             <UserX className="h-3.5 w-3.5" />
                           </button>
                         )}
                       </div>
                     </div>
-                    <p className="font-display text-xs font-bold uppercase text-text-primary truncate">{t.name}</p>
-                    {!teamsConfirmed && format === 'IPL' && (
+
+                    <p className="font-display text-xs font-bold uppercase text-text-primary truncate">{label}</p>
+
+                    {hasHuman && (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleReady(idx)}
+                        disabled={!isHost && seat.clientId !== clientId}
+                        className={`w-full py-1 px-2 text-[10px] font-display font-bold uppercase chamfer-sm border inline-flex items-center justify-center gap-1 disabled:cursor-default ${
+                          seat.ready ? 'bg-gold text-white border-gold' : 'bg-war text-text-muted border-war-border hover:border-gold'
+                        }`}
+                      >
+                        {seat.ready ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
+                        {seat.ready ? 'Ready' : 'Waiting…'}
+                      </button>
+                    )}
+
+                    {!teamsConfirmed && format === 'IPL' && (hasHuman || fillWithAi) && (
                       <select
                         value={seat.teamId}
                         onChange={(e) => handleSeatTeamChange(idx, e.target.value)}
@@ -529,7 +778,7 @@ export function RoomPage() {
                           <option
                             key={opt.id}
                             value={opt.id}
-                            disabled={seats.some((s, k) => k !== idx && s.teamId === opt.id)}
+                            disabled={activeSeats.some((s, k) => k !== idx && s.teamId === opt.id)}
                           >
                             {opt.shortCode} · {opt.name}
                           </option>
@@ -543,147 +792,488 @@ export function RoomPage() {
           </div>
         )}
 
-        {/* === ROOM DRAFT (Country Scroll Roulette — NO position lock) === */}
+        {/* === ROOM DRAFT (ERA SQUAD SCROLLING REEL — ONLY MODE!) === */}
         {stage === 'DRAFT' && (
-          <div className="space-y-5">
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">
+                Room {roomCode} · {roomRoster[0].managerName} ({roomRoster[0].shortCode}) · {format} · Intent: {settings.intentFrequency.replace('_', ' ')}
+              </p>
+              <button type="button" onClick={quickAutoDraftAndSimulate} className="px-3.5 py-1.5 bg-gold text-white font-display text-[11px] font-bold uppercase chamfer-sm">
+                Auto-Finish &amp; Arrange XI →
+              </button>
+            </div>
+            <EraDraftPicker
+              format={format}
+              scoreBasis={scoreBasis}
+              squadSize={squadSize}
+              overseasCap={overseasCap}
+              pickedXI={pickedXI}
+              enforceCreditCap={settings.enforceCreditCap}
+              onPickPlayer={pickPlayer}
+              onRemovePlayer={removePlayer}
+              onOpenRecords={(p) => setPopupPlayer(p)}
+              onAutoFill={quickAutoDraftAndSimulate}
+              onProceed={() => setStage('ARRANGE')}
+              proceedLabel={`Arrange Playing XI (${pickedXI.length}) →`}
+              teamName={roomRoster[0]?.name ?? 'My Team'}
+              managerName={roomRoster[0]?.managerName ?? 'Player'}
+              stadiumName={condition.pitchName}
+            />
+          </div>
+        )}
+
+        {/* === ARRANGE / REARRANGE PLAYING XI STAGE === */}
+        {stage === 'ARRANGE' && (
+          <div className="space-y-6">
             <div className="war-panel chamfer p-5 flex flex-wrap items-center justify-between gap-4">
               <div>
-                <p className="font-display text-xs uppercase tracking-widest text-turf-bright">
-                  {roomRoster[0].managerName} ({roomRoster[0].shortCode}) · Pick {pickedXI.length + 1}/{squadSize} · {format} · {scoreBasis === 'CURRENT_FORM' ? 'Current Form' : 'All-Time'}
-                  {format === 'IPL' ? ` · OS ${overseasCount}/4${iplOverseasLocked ? ' (India Only!)' : ''}` : ' · No OS Cap'}
+                <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">
+                  Arrange Playing XI · {roomRoster[0]?.name} ({roomRoster.length} Teams{fillWithAi ? '' : ' · No AI'})
                 </p>
-                <h1 className="font-display text-2xl sm:text-3xl font-bold uppercase">
-                  Room {roomCode} — Pick Random Players by Country
+                <h1 className="font-display text-2xl sm:text-3xl font-extrabold uppercase text-text-primary mt-0.5">
+                  Drag &amp; Drop to Arrange / Rearrange Your Order
                 </h1>
               </div>
-              <div className="flex flex-wrap gap-2 items-center">
-                <span className={`px-3 py-1.5 font-display text-xs font-bold uppercase chamfer-sm border ${creditsLeft < 10 ? 'bg-cherry-soft text-cherry border-cherry' : 'bg-war text-turf-bright border-turf/50'}`}>
-                  Credits: {creditsLeft.toFixed(1)}/{TEAM_CREDIT_BUDGET}
-                </span>
-                {pickedXI.length >= 11 && (
-                  <button
-                    type="button"
-                    onClick={() => simulateAll10RoundRobin(pickedXI.slice(0, 11))}
-                    className="px-4 py-2.5 bg-turf text-war font-display text-xs font-bold uppercase chamfer-sm"
-                  >
-                    Start 70-Match Tournament →
-                  </button>
-                )}
-                <button type="button" onClick={quickAutoDraftAndSimulate} className="px-4 py-2.5 bg-gold text-war font-display text-xs font-bold uppercase chamfer-sm">
-                  Auto-Finish & Play 70 Matches →
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPickedXI(autoOrderPlayingXI(pickedXI, format))}
+                  className="px-4 py-2.5 bg-war-elevated border border-war-border hover:border-gold text-xs font-display font-bold uppercase chamfer-sm"
+                >
+                  Auto-slot Best Positions
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadPlayingXIPdf({
+                      teamName: roomRoster[0]?.name ?? 'My Team',
+                      managerName: roomRoster[0]?.managerName,
+                      format,
+                      stadiumName: condition.pitchName,
+                      squad: pickedXI,
+                      intent,
+                      bowlPlan,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-war border border-gold text-gold hover:bg-turf-soft text-xs font-display font-bold uppercase chamfer-sm"
+                >
+                  <Download className="h-4 w-4" /> Download PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => simulateAll10RoundRobin(pickedXI)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-gold hover:bg-gold-bright text-white font-display text-xs font-bold uppercase chamfer-sm shadow-lg"
+                >
+                  <Play className="h-4 w-4 fill-current" /> Start Tournament
                 </button>
               </div>
             </div>
 
-            <CountryRoulette
-              countries={availableCountries}
-              targetCountry={landedCountry}
-              spinningKey={`${roomCode}-${pickedXI.length}-${spinNonce}`}
-              isSpinning={isSpinning}
-              onLanded={() => setIsSpinning(false)}
-            />
-            {availableCountries.length > 1 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-display uppercase text-text-muted mr-1">Country:</span>
-                {availableCountries.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => {
-                      setManualCountry(c)
-                      setSpinNonce((n) => n + 1)
-                      setIsSpinning(true)
-                    }}
-                    className={`px-2.5 py-1 text-[11px] font-display font-bold uppercase cursor-pointer chamfer-sm border ${
-                      landedCountry === c ? 'bg-turf text-war border-turf' : 'bg-war-card text-text-muted border-war-border'
-                    }`}
-                  >
-                    {c}
-                  </button>
+            {getXIWarnings(pickedXI, format).length > 0 && (
+              <div className="bg-turf-soft border border-gold/60 p-4 chamfer-sm space-y-1 text-xs">
+                {getXIWarnings(pickedXI, format).map((w) => (
+                  <p key={w}>• {w}</p>
                 ))}
               </div>
             )}
 
-            {!isSpinning && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {currentPack.map((p) => {
-                  const posInfo = getPositionRangeForFormat(p, format)
-                  const rec = p.records[format]
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-8 space-y-2">
+                <p className="text-[11px] font-display uppercase tracking-wider text-gold">
+                  Drag &amp; Drop or use arrows (#1–11 play · {format === 'IPL' ? '#12 is Impact Player' : '#12–15 are Substitutes'})
+                </p>
+                {pickedXI.map((p, idx) => {
+                  const isBench = idx >= 11
+                  const fit = evaluateSlotFit(p, Math.min(11, idx + 1), format)
+                  const isOver = dragOverIdx === idx
                   return (
-                    <div key={p.id} className="war-panel chamfer p-4 flex flex-col justify-between gap-3">
-                      <div>
-                        <span className="text-[10px] font-display font-bold uppercase text-gold">
-                          {ROLE_LABELS[p.role]} · {p.country}
-                          {p.isUncapped && <span className="ml-1 text-cyan">· UNCAPPED</span>}
+                    <div
+                      key={p.id}
+                      draggable
+                      onDragStart={() => setDragIdx(idx)}
+                      onDragOver={(e) => {
+                        e.preventDefault()
+                        if (dragOverIdx !== idx) setDragOverIdx(idx)
+                      }}
+                      onDragLeave={() => setDragOverIdx(null)}
+                      onDrop={(e) => {
+                        e.preventDefault()
+                        if (dragIdx !== null) swapSlots(dragIdx, idx)
+                        setDragIdx(null)
+                        setDragOverIdx(null)
+                      }}
+                      onDragEnd={() => {
+                        setDragIdx(null)
+                        setDragOverIdx(null)
+                      }}
+                      className={`war-panel chamfer-sm px-4 py-3 flex items-center justify-between gap-3 cursor-grab active:cursor-grabbing transition-all ${
+                        isBench ? 'opacity-80 border-dashed border-gold/60' : ''
+                      } ${isOver ? 'ring-2 ring-gold bg-turf-soft scale-[1.01]' : ''} ${dragIdx === idx ? 'opacity-45' : ''}`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <GripVertical className="h-4 w-4 text-text-muted shrink-0" />
+                        <span className="px-1.5 h-7 min-w-7 flex items-center justify-center bg-war border border-war-border font-display text-[10px] font-bold text-gold shrink-0">
+                          {isBench ? (format === 'IPL' && idx === 11 ? 'IMP' : 'SUB') : `#${idx + 1}`}
                         </span>
-                        <h2 className="mt-1 font-display text-lg font-bold uppercase">{p.name}</h2>
-                        <p className="text-[11px] text-turf-bright font-display font-bold mt-1">
-                          Best: {formatPosShort(posInfo.range)} (Ideal #{posInfo.ideal})
-                        </p>
-                        <p className="mt-2 text-xs text-text-muted tabular-nums">
-                          {p.role === 'BOWL' ? `${rec.wickets} wkts · Econ ${rec.econ || '—'}` : `${rec.runs.toLocaleString()} runs · SR ${rec.sr || '—'}`}
-                        </p>
+                        <div className="min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => setPopupPlayer(p)}
+                            className="font-display text-sm font-bold uppercase text-text-primary hover:text-gold truncate block cursor-pointer"
+                          >
+                            {p.name}
+                          </button>
+                          <p className="text-[11px] text-text-muted">
+                            {p.country} · {ROLE_LABELS[p.role]} · Best: {formatPosShort(fit.range)}
+                          </p>
+                        </div>
                       </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button type="button" onClick={() => setPopupPlayer(p)} className="py-2 bg-war-elevated border border-war-border text-[11px] font-display font-bold uppercase cursor-pointer chamfer-sm inline-flex items-center justify-center gap-1">
-                          <FileBarChart2 className="h-3.5 w-3.5 text-gold" /> Records
-                        </button>
-                        <button type="button" onClick={() => pickPlayer(p)} disabled={pickedXI.length >= squadSize || creditsUsed + p.credits > TEAM_CREDIT_BUDGET} className="py-2 bg-turf text-war text-[11px] font-display font-bold uppercase cursor-pointer chamfer-sm disabled:opacity-40">
-                          Add ({p.credits.toFixed(1)})
-                        </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className={`px-2 py-0.5 text-[10px] font-display font-bold uppercase chamfer-sm ${fit.level === 'IDEAL' ? 'bg-gold text-white' : fit.level === 'FLEX' ? 'bg-turf-soft text-gold' : 'bg-text-primary text-war'}`}>
+                          {fit.level === 'OUT_OF_POS' ? 'Out of Pos' : fit.level}
+                        </span>
+                        <button type="button" onClick={() => swapSlots(idx, idx - 1)} disabled={idx === 0} className="p-1.5 bg-war border border-war-border disabled:opacity-30 cursor-pointer chamfer-sm"><ArrowUp className="h-3.5 w-3.5" /></button>
+                        <button type="button" onClick={() => swapSlots(idx, idx + 1)} disabled={idx === pickedXI.length - 1} className="p-1.5 bg-war border border-war-border disabled:opacity-30 cursor-pointer chamfer-sm"><ArrowDown className="h-3.5 w-3.5" /></button>
                       </div>
                     </div>
                   )
                 })}
               </div>
-            )}
-            {pickedXI.length > 0 && (
-              <div className="war-panel chamfer p-4">
-                <p className="font-display text-xs font-bold uppercase tracking-widest text-text-muted mb-2">
-                  Picked Squad ({pickedXI.length}/{squadSize} · Used {creditsUsed.toFixed(1)} Cr · Click × to Remove)
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {pickedXI.map((p) => (
-                    <span key={p.id} className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-war border border-war-border text-xs chamfer-sm">
-                      <strong className="text-turf-bright">{p.role}</strong> {p.shortName}
-                      <span className="text-[10px] text-gold">({p.credits.toFixed(1)})</span>
-                      <button type="button" onClick={() => removePlayer(p.id)} aria-label={`Remove ${p.name}`} className="text-cherry cursor-pointer">
-                        <X className="h-3.5 w-3.5" />
-                      </button>
+
+              <div className="lg:col-span-4 space-y-4">
+                <div className="war-panel chamfer p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="font-display text-xs uppercase text-text-muted">Position Fit</span>
+                    <span className="font-display text-2xl font-bold text-gold tabular-nums">
+                      {computeTeamPositionFitAvg(pickedXI, format)}/100
                     </span>
-                  ))}
+                  </div>
+                  <div>
+                    <p className="font-display text-xs font-bold uppercase text-text-muted mb-2">Batting Intent</p>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(['DEFEND', 'BALANCED', 'ATTACK'] as const).map((i) => (
+                        <button key={i} type="button" onClick={() => setIntent(i)} className={`py-2 text-[11px] font-display font-bold uppercase cursor-pointer chamfer-sm border ${intent === i ? 'bg-gold text-white border-gold' : 'bg-war text-text-primary border-war-border'}`}>{i}</button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <p className="font-display text-xs font-bold uppercase text-text-muted mb-2">Bowling Plan</p>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(['CONTAIN', 'BALANCED', 'STRIKE'] as const).map((b) => (
+                        <button key={b} type="button" onClick={() => setBowlPlan(b)} className={`py-2 text-[11px] font-display font-bold uppercase cursor-pointer chamfer-sm border ${bowlPlan === b ? 'bg-text-primary text-war border-text-primary' : 'bg-war text-text-primary border-war-border'}`}>{b}</button>
+                      ))}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStage('DRAFT')}
+                    className="w-full py-2 bg-war border border-war-border text-xs font-display font-bold uppercase text-text-muted hover:border-gold chamfer-sm"
+                  >
+                    ← Back to Edit Squad
+                  </button>
                 </div>
               </div>
-            )}
+            </div>
           </div>
         )}
 
-        {/* === LIVE 70-MATCH TOURNAMENT BROADCAST (20x Default · Skip ONLY when YOU play!) === */}
+        {/* === LEAGUE PHASE (FINAL SCORES ONLY) -> LIVE QUALIFIERS ONLY === */}
         {stage === 'PLAYING' && tournament && (() => {
-          const curMatch = tournament.matches[liveMatchIdx]
-          const prevMatch = liveMatchIdx > 0 ? tournament.matches[liveMatchIdx - 1] : null
-          const humanId = roomRoster[0].id
-          const isHumanPlaying = Boolean(curMatch && (curMatch.teamAId === humanId || curMatch.teamBId === humanId))
+          const playoffs = tournament.playoffMatches ?? []
+          const myTeamId = roomRoster[0]?.id
+          const stageLabelText = (lbl?: string) =>
+            lbl === 'QUALIFIER_1' ? 'Qualifier 1 (#1 vs #2)' : lbl === 'ELIMINATOR' ? 'Eliminator (#3 vs #4)' : lbl === 'QUALIFIER_2' ? 'Qualifier 2' : lbl === 'FINAL' ? 'Grand Final' : 'League Match'
+          const teamScoreStr = (m: RoomTournamentResult['matches'][0], tId: string) => {
+            const inns = m.innings.filter((inn) => inn.teamId === tId)
+            if (inns.length === 0) return '—'
+            return inns.map((inn) => `${inn.runs}/${inn.wickets}${inn.declared ? 'd' : ''} (${inn.oversText})`).join(' & ')
+          }
+
+          if (!showQualifiers) {
+            const completedLeague = tournament.matches.slice(0, leagueSimIdx)
+            const curLeagueMatch = !leagueAllDone ? tournament.matches[leagueSimIdx] : null
+            const visibleLeague = (leagueFilter === 'MINE'
+              ? completedLeague.filter((m) => m.teamAId === myTeamId || m.teamBId === myTeamId)
+              : completedLeague
+            ).slice().reverse()
+
+            // Live equal-play standings built strictly from matches completed so far
+            const isTestFmt = format === 'TEST'
+            const liveRows = tournament.standings.map((base) => {
+              let p = 0, w = 0, l = 0, pts = 0, rf = 0, bf = 0, ra = 0, ba = 0, wl = 0, wt = 0
+              for (const m of completedLeague) {
+                if (m.teamAId !== base.teamId && m.teamBId !== base.teamId) continue
+                p += 1
+                if (m.winnerId === base.teamId) { w += 1; pts += isTestFmt ? 12 : 2 }
+                else if (m.winnerId === 'DRAW' || m.winnerId === 'TIE') { pts += isTestFmt ? 4 : 1 }
+                else { l += 1 }
+                for (const inn of m.innings) {
+                  const ballsUsed = inn.wickets >= 10 && !isTestFmt ? (format === 'ODI' ? 300 : 120) : Math.max(1, inn.balls)
+                  if (inn.teamId === base.teamId) { rf += inn.runs; bf += ballsUsed; wl += inn.wickets }
+                  else { ra += inn.runs; ba += ballsUsed; wt += inn.wickets }
+                }
+              }
+              const metric = isTestFmt
+                ? (rf / Math.max(1, wl)) / Math.max(0.1, ra / Math.max(1, wt))
+                : (rf * 6) / Math.max(1, bf) - (ra * 6) / Math.max(1, ba)
+              return { ...base, played: p, won: w, lost: l, points: pts, nrrOrQuotient: Math.round(metric * 1000) / 1000 }
+            }).sort((a, b) => b.points - a.points || b.nrrOrQuotient - a.nrrOrQuotient)
+
+            const minPlayed = liveRows.length ? Math.min(...liveRows.map((r) => r.played)) : 0
+            const maxPlayed = liveRows.length ? Math.max(...liveRows.map((r) => r.played)) : 0
+            const totalPerTeam = tournament.standings[0]?.played ?? 0
+
+            const wonByTag = (m: RoomTournamentResult['matches'][0]) => {
+              const up = m.marginText.toUpperCase()
+              const idx = up.indexOf('WON BY ')
+              if (idx >= 0) return m.marginText.slice(idx).toUpperCase()
+              return m.winnerId === 'DRAW' ? 'MATCH DRAWN' : m.winnerId === 'TIE' ? 'MATCH TIED' : up
+            }
+
+            const tickScore = (m: RoomTournamentResult['matches'][0], tId: string, pct: number) => {
+              const inns = m.innings.filter((inn) => inn.teamId === tId)
+              if (inns.length === 0) return '—'
+              if (pct >= 100) return teamScoreStr(m, tId)
+              const f = pct / 100
+              return inns.map((inn) => {
+                const r = Math.round(inn.runs * f)
+                const wk = Math.min(inn.wickets, Math.round(inn.wickets * f))
+                const bl = Math.round(inn.balls * f)
+                return `${r}/${wk} (${Math.floor(bl / 6)}.${bl % 6})`
+              }).join(' & ')
+            }
+
+            return (
+              <div className="space-y-6">
+                <div className="war-panel chamfer p-5 flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">
+                      League Simulation · {completedLeague.length} / {tournament.matches.length} Matches · Equal Play: {minPlayed === maxPlayed ? `${minPlayed}/${totalPerTeam} each` : `${minPlayed}–${maxPlayed}/${totalPerTeam}`}
+                    </p>
+                    <h2 className="font-display text-2xl sm:text-3xl font-extrabold uppercase text-text-primary mt-0.5">
+                      {leagueAllDone ? 'League Complete · Qualifiers Ready' : 'Simulating League (~1s per Match)'}
+                    </h2>
+                    <p className="text-xs text-text-muted mt-1">
+                      Every team plays exactly <strong>{totalPerTeam}</strong> matches equally. Live updating scoreboard is reserved for Qualifier &amp; Final matches.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {!leagueAllDone && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLeagueSimIdx(tournament.matches.length)
+                          setLeagueSimPct(100)
+                          setLeagueSimLocked(true)
+                        }}
+                        className="rounded-xl border border-gold bg-war px-4 py-2.5 font-display text-xs font-bold uppercase text-gold hover:bg-turf-soft"
+                      >
+                        Local Skip All (My View Only)
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={!leagueAllDone}
+                      onClick={() => {
+                        setLiveMatchIdx(0)
+                        setShowQualifiers(true)
+                      }}
+                      className="inline-flex items-center gap-2 rounded-xl bg-gold px-6 py-2.5 font-display text-sm font-extrabold uppercase text-white shadow-lg hover:bg-gold-bright disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <Play className="h-4 w-4 fill-current" /> Watch Live Qualifiers ({playoffs.length}) →
+                    </button>
+                  </div>
+                </div>
+
+                {/* Fast 2-Second Animated Match Simulator Card */}
+                {curLeagueMatch && (
+                  <div className="war-panel chamfer p-5 space-y-3 border-2 border-gold/70 shadow-md">
+                    <div className="flex items-center justify-between gap-2 text-xs font-display font-bold uppercase">
+                      <span className="text-gold">
+                        Match {leagueSimIdx + 1} / {tournament.matches.length} · Round {Math.floor(leagueSimIdx / Math.max(1, Math.floor(tournament.standings.length / 2))) + 1}
+                      </span>
+                      <span className="text-text-muted tabular-nums">{leagueSimPct}%</span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                      <div className="bg-war border border-war-border p-3.5 chamfer-sm flex items-center justify-between gap-2">
+                        <span className={`font-display text-base font-extrabold uppercase ${leagueSimLocked && curLeagueMatch.winnerId === curLeagueMatch.teamAId ? 'text-gold' : 'text-text-primary'}`}>
+                          {curLeagueMatch.teamAName}
+                        </span>
+                        <span className="font-display text-base font-extrabold tabular-nums text-text-primary">
+                          {tickScore(curLeagueMatch, curLeagueMatch.teamAId, leagueSimPct)}
+                        </span>
+                      </div>
+                      <div className="bg-war border border-war-border p-3.5 chamfer-sm flex items-center justify-between gap-2">
+                        <span className={`font-display text-base font-extrabold uppercase ${leagueSimLocked && curLeagueMatch.winnerId === curLeagueMatch.teamBId ? 'text-gold' : 'text-text-primary'}`}>
+                          {curLeagueMatch.teamBName}
+                        </span>
+                        <span className="font-display text-base font-extrabold tabular-nums text-text-primary">
+                          {tickScore(curLeagueMatch, curLeagueMatch.teamBId, leagueSimPct)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="h-2.5 bg-war rounded-full overflow-hidden border border-war-border/60">
+                      <div
+                        className="h-full bg-gold transition-all duration-75"
+                        style={{ width: `${leagueSimPct}%` }}
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-center min-h-[28px]">
+                      {leagueSimLocked ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-gold px-4 py-1 font-display text-xs font-extrabold uppercase tracking-wider text-white shadow">
+                          {curLeagueMatch.winnerName} · {wonByTag(curLeagueMatch)}
+                        </span>
+                      ) : (
+                        <span className="font-display text-xs font-bold uppercase tracking-widest text-text-muted">
+                          Simulating Match Result…
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Live Equal-Play League Table (Top 4 Qualify!) */}
+                <div className="war-panel chamfer p-4 overflow-x-auto">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="font-display text-xs font-bold uppercase tracking-widest text-text-primary">
+                      League Table (Updating Round-by-Round)
+                    </p>
+                    <span className="px-2.5 py-0.5 rounded-full bg-turf-soft border border-gold/50 text-[10px] font-display font-bold uppercase text-gold">
+                      Equal Play: {totalPerTeam} Each
+                    </span>
+                  </div>
+                  <table className="w-full text-xs sm:text-sm">
+                    <thead>
+                      <tr className="border-b border-war-border text-text-muted font-display uppercase text-[11px]">
+                        <th className="py-2 pr-3 text-left">Pos</th>
+                        <th className="py-2 pr-4 text-left">Team</th>
+                        <th className="py-2 px-2 text-center">P</th>
+                        <th className="py-2 px-2 text-center">W</th>
+                        <th className="py-2 px-2 text-center">L</th>
+                        <th className="py-2 px-2 text-center">Pts</th>
+                        <th className="py-2 pl-2 text-right">{format === 'TEST' ? 'Quotient' : 'NRR'}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {liveRows.map((r, i) => (
+                        <tr key={r.teamId} className={`border-b border-war-border/60 last:border-0 ${i < (liveRows.length >= 4 ? 4 : 2) ? 'bg-turf-soft/60' : ''}`}>
+                          <td className="py-2 pr-3 font-display font-bold">
+                            {i + 1}
+                            {i < (liveRows.length >= 4 ? 4 : 2) && <span className="ml-1 text-[10px] text-gold">Q</span>}
+                          </td>
+                          <td className="py-2 pr-4 font-display font-bold">
+                            {r.teamName} <span className="text-[10px] text-text-muted font-normal">({r.isHuman ? r.managerName : 'AI'})</span>
+                          </td>
+                          <td className="py-2 px-2 text-center tabular-nums font-semibold">{r.played}</td>
+                          <td className="py-2 px-2 text-center tabular-nums">{r.won}</td>
+                          <td className="py-2 px-2 text-center tabular-nums">{r.lost}</td>
+                          <td className="py-2 px-2 text-center font-display font-bold text-gold tabular-nums">{r.points}</td>
+                          <td className="py-2 pl-2 text-right font-display font-bold tabular-nums">{r.played > 0 ? r.nrrOrQuotient.toFixed(3) : '0.000'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Filter + Completed League Match Cards with Bold WON BY Tag */}
+                {completedLeague.length > 0 && (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-display text-lg font-extrabold uppercase text-text-primary">
+                        Completed Results ({visibleLeague.length})
+                      </h3>
+                      <div className="flex gap-1.5">
+                        {(['ALL', 'MINE'] as const).map((f) => (
+                          <button
+                            key={f}
+                            type="button"
+                            onClick={() => setLeagueFilter(f)}
+                            className={`px-3 py-1 font-display text-[11px] font-bold uppercase chamfer-sm border ${
+                              leagueFilter === f ? 'bg-gold text-white border-gold' : 'bg-war text-text-primary border-war-border'
+                            }`}
+                          >
+                            {f === 'ALL' ? 'All Matches' : 'My Matches'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {visibleLeague.map((m) => {
+                        const isMine = m.teamAId === myTeamId || m.teamBId === myTeamId
+                        const expanded = expandedLeagueId === m.id
+                        return (
+                          <div
+                            key={m.id}
+                            className={`war-panel chamfer-sm p-3.5 space-y-2 ${isMine ? 'border-gold' : ''}`}
+                          >
+                            <div className="flex items-center justify-between gap-2 text-[10px] font-display font-bold uppercase">
+                              <span className="px-2 py-0.5 rounded-full bg-gold text-white">
+                                {wonByTag(m)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setExpandedLeagueId(expanded ? null : m.id)}
+                                className="text-text-muted hover:text-gold cursor-pointer"
+                              >
+                                {expanded ? 'Hide Scorecard' : 'Scorecard'}
+                              </button>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 text-xs font-display font-bold">
+                              <span className={m.winnerId === m.teamAId ? 'text-gold' : 'text-text-primary'}>{m.teamAName}</span>
+                              <span className="tabular-nums text-text-primary">{teamScoreStr(m, m.teamAId)}</span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 text-xs font-display font-bold">
+                              <span className={m.winnerId === m.teamBId ? 'text-gold' : 'text-text-primary'}>{m.teamBName}</span>
+                              <span className="tabular-nums text-text-primary">{teamScoreStr(m, m.teamBId)}</span>
+                            </div>
+                            <p className="text-[11px] font-semibold text-text-muted border-t border-war-border/60 pt-1.5">
+                              Winner: <strong className="text-text-primary">{m.winnerName}</strong> · PoM: {m.playerOfMatch}
+                            </p>
+                            {expanded && <MatchScorecard match={m} compact />}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {completedLeague.length > 0 && (
+                  <StatsCorner
+                    matches={completedLeague}
+                    totalMatches={tournament.matches.length}
+                    highlightTeamNames={roomRoster.filter((t) => t.isHuman).map((t) => t.name)}
+                    allTeamNames={tournament.standings.map((s) => s.teamName)}
+                  />
+                )}
+              </div>
+            )
+          }
+
+          // === LIVE QUALIFIER / PLAYOFF MATCHES ONLY ===
+          const curMatch = playoffs[liveMatchIdx]
+          const completedPlayoffs = playoffs.slice(0, liveMatchIdx)
           const tA = curMatch ? tournament.standings.find((s) => s.teamId === curMatch.teamAId) : undefined
           const tB = curMatch ? tournament.standings.find((s) => s.teamId === curMatch.teamBId) : undefined
-          const completedSoFar = tournament.matches.slice(0, liveMatchIdx)
+
           return (
             <div className="space-y-6">
               <div className="war-panel chamfer p-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">
-                    Live Tournament Broadcast · Match {liveMatchIdx + 1} / {tournament.matches.length} (14 Matches Each)
+                    Live Playoff Broadcast · {stageLabelText(curMatch?.stageLabel)} ({liveMatchIdx + 1}/{playoffs.length})
                   </p>
                   <p className="text-xs text-text-muted">
-                    {isHumanPlaying ? 'Your team is playing — Skip Match unlocked!' : 'AI vs AI Match — auto-playing at 20x (no skip)'}
+                    Live updating scoreboard for Qualifier/Final matches only · Skip affects <strong>only your screen</strong> (never skips other players in the room).
                   </p>
                 </div>
-                <div className="w-40 h-2 bg-war rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-turf transition-all"
-                    style={{ width: `${((liveMatchIdx + 1) / tournament.matches.length) * 100}%` }}
-                  />
-                </div>
+                <span className="px-3 py-1 rounded-full bg-turf-soft border border-gold text-[10px] font-display font-bold uppercase text-gold">
+                  Local Skip (Your View Only)
+                </span>
               </div>
 
               {curMatch && tA && tB && (
@@ -692,13 +1282,16 @@ export function RoomPage() {
                   match={curMatch}
                   teamAShort={tA.shortCode}
                   teamBShort={tB.shortCode}
-                  defaultSpeed={16}
-                  canSkip={isHumanPlaying}
+                  defaultSpeed={settings.defaultSpeed}
+                  canSkip={true}
+                  autoAdvance={false}
                   showNextButton={true}
-                  nextLabel={liveMatchIdx + 1 >= tournament.matches.length ? 'Final Trophy' : 'Next Match'}
-                  matchLabel={`Match ${liveMatchIdx + 1}/${tournament.matches.length}`}
+                  intentFrequency={settings.intentFrequency}
+                  nextLabel={liveMatchIdx + 1 >= playoffs.length ? 'Final Trophy' : `Next: ${stageLabelText(playoffs[liveMatchIdx + 1]?.stageLabel)}`}
+                  matchLabel={stageLabelText(curMatch.stageLabel)}
                   onComplete={() => {
-                    if (liveMatchIdx + 1 >= tournament.matches.length) {
+                    // Strictly local player progression — NEVER broadcasts skip to other players!
+                    if (liveMatchIdx + 1 >= playoffs.length) {
                       setStage('RESULTS')
                     } else {
                       setLiveMatchIdx((i) => i + 1)
@@ -707,14 +1300,24 @@ export function RoomPage() {
                 />
               )}
 
-              {prevMatch && <MatchScorecard match={prevMatch} compact />}
-
-              <StatsCorner
-                matches={completedSoFar}
-                totalMatches={tournament.matches.length}
-                highlightTeamNames={roomRoster.filter((t) => t.isHuman).map((t) => t.name)}
-                allTeamNames={tournament.standings.map((s) => s.teamName)}
-              />
+              {completedPlayoffs.length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {completedPlayoffs.map((pm) => (
+                    <div key={pm.id} className="war-panel chamfer-sm p-3.5 space-y-1.5 border-gold/50">
+                      <p className="text-[10px] font-display font-bold uppercase text-gold">{stageLabelText(pm.stageLabel)} · Final</p>
+                      <div className="flex justify-between text-xs font-display font-bold">
+                        <span>{pm.teamAName}</span>
+                        <span className="tabular-nums">{teamScoreStr(pm, pm.teamAId)}</span>
+                      </div>
+                      <div className="flex justify-between text-xs font-display font-bold">
+                        <span>{pm.teamBName}</span>
+                        <span className="tabular-nums">{teamScoreStr(pm, pm.teamBId)}</span>
+                      </div>
+                      <p className="text-[11px] text-gold font-semibold">{pm.marginText}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )
         })()}
@@ -734,8 +1337,11 @@ export function RoomPage() {
                 Champion: {tournament.champion.managerName} · {tournament.champion.points} pts ({tournament.champion.won}W – {tournament.champion.lost}L)
               </p>
               <div className="pt-3 flex flex-wrap justify-center gap-3">
-                <button type="button" onClick={() => simulateAll10RoundRobin(pickedXI)} className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-turf text-war font-display text-xs font-bold uppercase chamfer-sm">
-                  <RotateCcw className="h-3.5 w-3.5" /> Re-Play 70 Matches
+                <button type="button" onClick={() => setStage('ARRANGE')} className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-gold text-white font-display text-xs font-bold uppercase chamfer-sm">
+                  Rearrange Order
+                </button>
+                <button type="button" onClick={() => simulateAll10RoundRobin(pickedXI)} className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-text-primary text-war font-display text-xs font-bold uppercase chamfer-sm">
+                  <RotateCcw className="h-3.5 w-3.5" /> Re-Play {tournament.matches.length} Matches
                 </button>
                 <button type="button" onClick={() => setStage('LOBBY')} className="px-5 py-2.5 bg-war-elevated border border-war-border text-xs font-display font-bold uppercase cursor-pointer chamfer-sm">
                   New Room
@@ -792,9 +1398,42 @@ export function RoomPage() {
               ))}
             </div>
 
+            {/* Qualifier & Final Summary */}
+            {(tournament.playoffMatches?.length ?? 0) > 0 && (
+              <div className="war-panel chamfer p-5 space-y-3">
+                <h2 className="font-display text-lg font-extrabold uppercase text-gold">
+                  Qualifier &amp; Final Results
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {tournament.playoffMatches?.map((pm) => {
+                    const lbl = pm.stageLabel === 'QUALIFIER_1' ? 'Qualifier 1' : pm.stageLabel === 'ELIMINATOR' ? 'Eliminator' : pm.stageLabel === 'QUALIFIER_2' ? 'Qualifier 2' : 'Grand Final'
+                    const sc = (tId: string) =>
+                      pm.innings
+                        .filter((inn) => inn.teamId === tId)
+                        .map((inn) => `${inn.runs}/${inn.wickets}${inn.declared ? 'd' : ''} (${inn.oversText})`)
+                        .join(' & ') || '—'
+                    return (
+                      <div key={pm.id} className={`bg-war border p-3.5 chamfer-sm space-y-1.5 ${pm.stageLabel === 'FINAL' ? 'border-gold ring-1 ring-gold/40' : 'border-war-border'}`}>
+                        <p className="text-[10px] font-display font-bold uppercase text-gold">{lbl}</p>
+                        <div className="flex justify-between text-xs font-display font-bold">
+                          <span className={pm.winnerId === pm.teamAId ? 'text-gold' : ''}>{pm.teamAName}</span>
+                          <span className="tabular-nums">{sc(pm.teamAId)}</span>
+                        </div>
+                        <div className="flex justify-between text-xs font-display font-bold">
+                          <span className={pm.winnerId === pm.teamBId ? 'text-gold' : ''}>{pm.teamBName}</span>
+                          <span className="tabular-nums">{sc(pm.teamBId)}</span>
+                        </div>
+                        <p className="text-[11px] text-gold font-semibold">{pm.marginText} · PoM: {pm.playerOfMatch}</p>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="war-panel chamfer p-5 overflow-x-auto">
               <h2 className="font-display text-xl font-bold uppercase mb-4">
-                IPL-Format Round-Robin Table (No Pools · AI Labelled Strictly as “AI”)
+                Round-Robin League Table ({tournament.standings.length} Teams{fillWithAi ? '' : ' · No AI'})
               </h2>
               <table className="w-full text-xs sm:text-sm">
                 <thead>
