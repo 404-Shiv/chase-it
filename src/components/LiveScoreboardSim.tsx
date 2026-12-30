@@ -105,7 +105,9 @@ export function LiveScoreboardSim({
   }, [seen])
 
   return (
-    <div className="war-panel chamfer p-5 sm:p-7 space-y-5 border-turf/60">
+    <div className="war-panel chamfer p-4 sm:p-6 space-y-5 border-turf/60 overflow-hidden">
+      {/* Broadcast Boundary Rope Strip */}
+      <div className="cricket-rope-bar -mx-4 sm:-mx-6 -mt-4 sm:-mt-6 mb-2 rounded-none" />
       {/* Top Broadcast Bar: 4X, 8X, 16X, SKIP, Next Match */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-war-border">
         <div>

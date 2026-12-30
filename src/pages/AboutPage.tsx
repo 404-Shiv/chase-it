@@ -1,5 +1,6 @@
 import { Code2, Trophy, Users, Globe, Activity, Cpu, MapPin, ShieldCheck } from 'lucide-react'
 import { ALL_IPL_TEAMS, CLASSIC_IPL_TEAMS, INDIA_STADIUMS, ROOM_TEAMS } from '../data/indiaConditions'
+import { CricketLogo } from '../components/CricketLogo'
 
 export function AboutPage() {
   return (
@@ -7,6 +8,9 @@ export function AboutPage() {
       <div className="mx-auto max-w-5xl space-y-6">
         {/* Hero Header */}
         <div className="war-panel chamfer p-6 sm:p-8 text-center space-y-3">
+          <div className="flex justify-center">
+            <CricketLogo size={64} className="drop-shadow-lg" />
+          </div>
           <span className="inline-flex items-center gap-2 px-3 py-1 bg-turf-soft border border-turf/40 text-turf-bright font-display text-xs font-bold uppercase tracking-widest chamfer-sm">
             <Code2 className="h-4 w-4" /> About Chase It
           </span>
