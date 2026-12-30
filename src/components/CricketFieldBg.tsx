@@ -1,38 +1,17 @@
 import { useEffect, useRef } from 'react'
 
-type DeliveryOutcome = 'DOT' | 'SINGLE' | 'FOUR' | 'SIX' | 'WICKET'
-
-interface Fielder {
-  baseAngle: number
-  baseDist: number // 0..1 relative to oval radius
-  x: number
-  y: number
-}
-
-interface Ripple {
-  x: number
-  y: number
-  r: number
-  maxR: number
-  color: string
-  alpha: number
-}
-
-interface BailParticle {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  angle: number
-  vAngle: number
-  life: number
-}
-
 /**
- * Ambient 2D Simulated Cricket Match running smoothly on an HTML5 <canvas>
- * directly behind the UI: mowed oval stadium, 22-yard pitch, 11 fielders,
- * bowler run-up, live batter swings, running between wickets, FOUR/SIX trails,
- * and flying bails on wickets.
+ * Full-screen DAYLIGHT animated low-poly cricket stadium backdrop (ZERO BLUE!).
+ * Inspired by joyful 3D low-poly stadium art:
+ * - Warm sunlit cream, pale peach & golden daylight sky (NO blue/navy!)
+ * - Soft drifting ivory clouds + soaring birds
+ * - Floating stitched pink-crimson cricket-ball hot-air balloon swaying gently
+ * - Tall floodlight towers & charming brick-and-cream pavilion with live clock tower
+ * - Multi-tiered packed stadium stands filled with colorful cheering audience spectators
+ *   (doing stadium waves on boundaries!)
+ * - Sunlit golden-green grass outfield, sandy 22-yard cricket pitch, white stumps
+ * - Live ongoing cricket match (bowler run-up, batter swinging, running between wickets,
+ *   shot trails for FOUR/SIX, flying bails on wicket!)
  */
 export function CricketFieldBg() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -43,441 +22,552 @@ export function CricketFieldBg() {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    let rafId = 0
+    let w = window.innerWidth
+    let h = window.innerHeight
+    let dpr = Math.min(window.devicePixelRatio || 1, 2)
 
-    let w = (canvas.width = window.innerWidth)
-    let h = (canvas.height = window.innerHeight)
-    const onResize = () => {
-      w = canvas.width = window.innerWidth
-      h = canvas.height = window.innerHeight
+    const resize = () => {
+      w = window.innerWidth
+      h = window.innerHeight
+      dpr = Math.min(window.devicePixelRatio || 1, 2)
+      canvas.width = Math.round(w * dpr)
+      canvas.height = Math.round(h * dpr)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     }
-    window.addEventListener('resize', onResize)
+    resize()
+    window.addEventListener('resize', resize)
 
-    // 11 authentic fielding positions around the ground
-    const fielders: Fielder[] = [
-      { baseAngle: -Math.PI / 2, baseDist: 0.28, x: 0, y: 0 }, // wicketkeeper
-      { baseAngle: -Math.PI / 2 + 0.28, baseDist: 0.34, x: 0, y: 0 }, // slip
-      { baseAngle: -0.35, baseDist: 0.44, x: 0, y: 0 }, // point
-      { baseAngle: 0.25, baseDist: 0.48, x: 0, y: 0 }, // cover
-      { baseAngle: 0.9, baseDist: 0.56, x: 0, y: 0 }, // mid-off
-      { baseAngle: 2.15, baseDist: 0.58, x: 0, y: 0 }, // mid-on
-      { baseAngle: 2.85, baseDist: 0.48, x: 0, y: 0 }, // mid-wicket
-      { baseAngle: -2.4, baseDist: 0.82, x: 0, y: 0 }, // fine leg
-      { baseAngle: -0.8, baseDist: 0.84, x: 0, y: 0 }, // third man
-      { baseAngle: 0.55, baseDist: 0.86, x: 0, y: 0 }, // long-off
-      { baseAngle: 2.55, baseDist: 0.86, x: 0, y: 0 }, // deep mid-wicket
-    ]
-
-    const ripples: Ripple[] = []
-    const bails: BailParticle[] = []
-    const trail: Array<{ x: number; y: number; six: boolean }> = []
-
-    // Ball-by-ball state machine
-    let phase: 'RUNUP' | 'BOWL' | 'HIT' | 'RESET' = 'RUNUP'
-    let phaseT = 0
-    let outcome: DeliveryOutcome = 'FOUR'
-    let shotAngle = 0.6
-    let lastLabel = ''
-    let labelAlpha = 0
-    let labelColor = '#fbbf24'
-    let battersCross = 0 // 0 = normal, 1 = crossed
-    let ballX = 0
-    let ballY = 0
-    let ballZ = 0 // height for SIX arc
-
-    const pickOutcome = (): DeliveryOutcome => {
-      const r = Math.random()
-      if (r < 0.28) return 'SINGLE'
-      if (r < 0.5) return 'FOUR'
-      if (r < 0.66) return 'SIX'
-      if (r < 0.8) return 'WICKET'
-      return 'DOT'
-    }
-
-    const resetDelivery = () => {
-      phase = 'RUNUP'
-      phaseT = 0
-      outcome = pickOutcome()
-      shotAngle = Math.random() * Math.PI * 2
-      // Bias shots away from straight behind keeper
-      if (Math.sin(shotAngle) < -0.7 && Math.random() < 0.6) shotAngle += Math.PI
-      trail.length = 0
-    }
-    resetDelivery()
-
-    let raf = 0
-    let lastTime = performance.now()
-
-    const render = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000)
-      lastTime = now
-
-      const cx = w * 0.5
-      const cy = h * 0.52
-      const rx = Math.max(240, Math.min(w * 0.54, h * 0.72))
-      const ry = Math.max(190, Math.min(h * 0.48, rx * 0.78))
-      const pitchLen = Math.max(66, ry * 0.34)
-      const pitchW = Math.max(18, pitchLen * 0.23)
-
-      // 1. Deep Midnight Stadium Navy Outer Bowls
-      ctx.fillStyle = '#071224'
-      ctx.fillRect(0, 0, w, h)
-
-      // Soft stadium floodlight halos
-      for (const [fx, fy] of [
-        [w * 0.14, h * 0.12],
-        [w * 0.86, h * 0.12],
-        [w * 0.14, h * 0.9],
-        [w * 0.86, h * 0.9],
-      ]) {
-        const fg = ctx.createRadialGradient(fx, fy, 10, fx, fy, Math.max(w, h) * 0.42)
-        fg.addColorStop(0, 'rgba(56, 189, 248, 0.10)')
-        fg.addColorStop(0.45, 'rgba(251, 191, 36, 0.04)')
-        fg.addColorStop(1, 'rgba(7, 18, 36, 0)')
-        ctx.fillStyle = fg
-        ctx.fillRect(0, 0, w, h)
+    // Pre-generate diverse spectator colors (warm reds, pinks, yellows, oranges, greens, creams — NO blue!)
+    const crowdColors = ['#C82560', '#E8833A', '#E2B442', '#5C8A3A', '#F4EDE0', '#9E3228', '#705848', '#D95E7A', '#C89B3C', '#4D7336']
+    const spectators: Array<{ tier: number; xFrac: number; color: string; phase: number; size: number }> = []
+    for (let tier = 0; tier < 4; tier++) {
+      const count = 48
+      for (let i = 0; i < count; i++) {
+        spectators.push({
+          tier,
+          xFrac: (i + (tier % 2) * 0.45) / count,
+          color: crowdColors[(i * 7 + tier * 13) % crowdColors.length],
+          phase: i * 0.45 + tier * 1.1,
+          size: 1 + ((i * 3) % 3) * 0.14,
+        })
       }
+    }
 
-      // 2. Bleacher / Stadium Stand Ring
+    // Live match loop state
+    let t = 0
+    let cycleStart = 0
+    let crowdWaveBoost = 0
+    let outcome: 'FOUR' | 'SIX' | 'RUN' | 'WICKET' = 'FOUR'
+    let shotAngle = -0.35
+    let bannerText = ''
+    let bannerAlpha = 0
+
+    const nextBall = (now: number) => {
+      cycleStart = now
+      const r = Math.random()
+      outcome = r < 0.32 ? 'SIX' : r < 0.62 ? 'FOUR' : r < 0.85 ? 'RUN' : 'WICKET'
+      shotAngle = -0.55 + Math.random() * 1.1
+    }
+    nextBall(0)
+
+    const drawCloud = (cx: number, cy: number, s: number) => {
+      ctx.save()
+      ctx.translate(cx, cy)
+      ctx.scale(s, s)
+      ctx.fillStyle = '#FFFDF7'
+      ctx.beginPath()
+      ctx.moveTo(-64, 14)
+      ctx.lineTo(-44, -12)
+      ctx.lineTo(-14, -22)
+      ctx.lineTo(18, -16)
+      ctx.lineTo(42, -4)
+      ctx.lineTo(66, 14)
+      ctx.closePath()
+      ctx.fill()
+      ctx.fillStyle = '#F2E7D2'
+      ctx.beginPath()
+      ctx.moveTo(-64, 14)
+      ctx.lineTo(66, 14)
+      ctx.lineTo(54, 22)
+      ctx.lineTo(-52, 22)
+      ctx.closePath()
+      ctx.fill()
+      ctx.restore()
+    }
+
+    const drawFloodlight = (x: number, groundY: number, scale: number) => {
+      ctx.save()
+      ctx.translate(x, groundY)
+      ctx.scale(scale, scale)
+      // Pole
+      ctx.strokeStyle = '#6E6358'
+      ctx.lineWidth = 4
+      ctx.beginPath()
+      ctx.moveTo(-6, 0)
+      ctx.lineTo(-2, -165)
+      ctx.lineTo(2, -165)
+      ctx.lineTo(6, 0)
+      ctx.stroke()
+      // Light Head
+      ctx.fillStyle = '#3B332D'
+      ctx.fillRect(-26, -198, 52, 34)
+      ctx.fillStyle = '#FFF4C8'
+      for (let row = 0; row < 3; row++) {
+        for (let col = 0; col < 5; col++) {
+          ctx.beginPath()
+          ctx.arc(-18 + col * 9, -191 + row * 10, 2.7, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
+      ctx.restore()
+    }
+
+    const drawBalloon = (x: number, y: number, r: number, sway: number) => {
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(sway)
+      // Basket ropes
+      ctx.strokeStyle = '#5C4A3B'
+      ctx.lineWidth = 1.3
+      ctx.beginPath()
+      ctx.moveTo(-r * 0.25, r * 0.92)
+      ctx.lineTo(-r * 0.14, r * 1.35)
+      ctx.moveTo(r * 0.25, r * 0.92)
+      ctx.lineTo(r * 0.14, r * 1.35)
+      ctx.stroke()
+      // Wicker basket
+      ctx.fillStyle = '#A66F3B'
+      ctx.fillRect(-r * 0.18, r * 1.35, r * 0.36, r * 0.24)
+      ctx.fillStyle = '#7A4F28'
+      ctx.fillRect(-r * 0.18, r * 1.48, r * 0.36, r * 0.11)
+      // Pink Cricket Ball Envelope
+      const g = ctx.createRadialGradient(-r * 0.28, -r * 0.32, r * 0.1, 0, 0, r * 1.05)
+      g.addColorStop(0, '#FF93BF')
+      g.addColorStop(0.55, '#DC3476')
+      g.addColorStop(1, '#8D1546')
+      ctx.fillStyle = g
+      ctx.beginPath()
+      ctx.ellipse(0, 0, r, r * 1.04, 0, 0, Math.PI * 2)
+      ctx.fill()
+      // Raised white cricket seam stitch on balloon
       ctx.save()
       ctx.beginPath()
-      ctx.ellipse(cx, cy, rx * 1.13, ry * 1.13, 0, 0, Math.PI * 2)
-      ctx.fillStyle = '#0e2038'
+      ctx.ellipse(0, 0, r, r * 1.04, 0, 0, Math.PI * 2)
+      ctx.clip()
+      ctx.strokeStyle = 'rgba(255,255,255,0.86)'
+      ctx.lineWidth = Math.max(1.4, r * 0.05)
+      ctx.setLineDash([4, 4])
+      ctx.beginPath()
+      ctx.moveTo(-r * 0.22, -r * 1.1)
+      ctx.quadraticCurveTo(-r * 0.02, 0, -r * 0.22, r * 1.1)
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(-r * 0.06, -r * 1.1)
+      ctx.quadraticCurveTo(r * 0.14, 0, -r * 0.06, r * 1.1)
+      ctx.stroke()
+      ctx.restore()
+      ctx.restore()
+    }
+
+    const drawPavilion = (x: number, groundY: number, s: number) => {
+      ctx.save()
+      ctx.translate(x, groundY)
+      ctx.scale(s, s)
+      // Main brick/cream pavilion body
+      ctx.fillStyle = '#D99471'
+      ctx.fillRect(-110, -88, 220, 88)
+      // Cream veranda columns
+      ctx.fillStyle = '#FAF2E1'
+      ctx.fillRect(-102, -46, 204, 46)
+      // Roof
+      ctx.fillStyle = '#8F3E32'
+      ctx.beginPath()
+      ctx.moveTo(-124, -86)
+      ctx.lineTo(0, -124)
+      ctx.lineTo(124, -86)
+      ctx.closePath()
       ctx.fill()
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.18)'
+      // Windows
+      ctx.fillStyle = '#4A3A30'
+      for (let i = -3; i <= 3; i++) {
+        ctx.fillRect(i * 28 - 8, -74, 16, 20)
+      }
+      // Clock tower
+      ctx.fillStyle = '#E8B899'
+      ctx.fillRect(-26, -182, 52, 92)
+      ctx.fillStyle = '#6A8E4E'
+      ctx.beginPath()
+      ctx.moveTo(-34, -180)
+      ctx.lineTo(0, -214)
+      ctx.lineTo(34, -180)
+      ctx.closePath()
+      ctx.fill()
+      // Clock dial
+      ctx.fillStyle = '#FFFDF7'
+      ctx.beginPath()
+      ctx.arc(0, -148, 17, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.strokeStyle = '#3B332D'
       ctx.lineWidth = 2
       ctx.stroke()
-
-      // Outfield Grass Oval
+      const now = new Date()
+      const hr = ((now.getHours() % 12) / 12) * Math.PI * 2 - Math.PI / 2
+      const mn = (now.getMinutes() / 60) * Math.PI * 2 - Math.PI / 2
       ctx.beginPath()
-      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
-      ctx.clip()
-
-      const turfGrad = ctx.createRadialGradient(cx, cy, ry * 0.08, cx, cy, rx * 1.05)
-      turfGrad.addColorStop(0, '#14523a')
-      turfGrad.addColorStop(0.65, '#0d3d2c')
-      turfGrad.addColorStop(1, '#08291e')
-      ctx.fillStyle = turfGrad
-      ctx.fillRect(cx - rx, cy - ry, rx * 2, ry * 2)
-
-      // Alternating mowed turf stripes
-      const stripeW = 32
-      ctx.fillStyle = 'rgba(45, 212, 191, 0.045)'
-      for (let x = cx - rx; x < cx + rx; x += stripeW * 2) {
-        ctx.fillRect(x, cy - ry, stripeW, ry * 2)
-      }
-
-      // Concentric light grass rings
-      for (const ratio of [0.85, 0.65, 0.45]) {
-        ctx.beginPath()
-        ctx.ellipse(cx, cy, rx * ratio, ry * ratio, 0, 0, Math.PI * 2)
-        ctx.strokeStyle = 'rgba(255,255,255,0.045)'
-        ctx.lineWidth = 10
-        ctx.stroke()
-      }
-      ctx.restore()
-
-      // 3. White Boundary Rope
-      ctx.beginPath()
-      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
-      ctx.strokeStyle = 'rgba(248, 250, 252, 0.42)'
-      ctx.lineWidth = 3
-      ctx.stroke()
-
-      // 30-yard Dashed Inner Circle
-      ctx.save()
-      ctx.setLineDash([7, 7])
-      ctx.beginPath()
-      ctx.ellipse(cx, cy, rx * 0.52, ry * 0.54, 0, 0, Math.PI * 2)
-      ctx.strokeStyle = 'rgba(248, 250, 252, 0.28)'
-      ctx.lineWidth = 1.6
+      ctx.moveTo(0, -148)
+      ctx.lineTo(Math.cos(hr) * 8, -148 + Math.sin(hr) * 8)
+      ctx.moveTo(0, -148)
+      ctx.lineTo(Math.cos(mn) * 12, -148 + Math.sin(mn) * 12)
       ctx.stroke()
       ctx.restore()
-
-      // 4. Center 22-yard Clay Pitch
-      ctx.fillStyle = '#c8a978'
-      ctx.strokeStyle = 'rgba(255,255,255,0.55)'
-      ctx.lineWidth = 1.5
-      ctx.beginPath()
-      ctx.roundRect(cx - pitchW / 2, cy - pitchLen / 2, pitchW, pitchLen, 3)
-      ctx.fill()
-      ctx.stroke()
-
-      // Crease lines & stumps
-      const topStumpY = cy - pitchLen * 0.42
-      const botStumpY = cy + pitchLen * 0.42
-      ctx.strokeStyle = 'rgba(255,255,255,0.85)'
-      ctx.lineWidth = 1.5
-      for (const cyLine of [topStumpY + 7, botStumpY - 7]) {
-        ctx.beginPath()
-        ctx.moveTo(cx - pitchW * 0.9, cyLine)
-        ctx.lineTo(cx + pitchW * 0.9, cyLine)
-        ctx.stroke()
-      }
-      for (const sy of [topStumpY, botStumpY]) {
-        for (const sx of [-4, 0, 4]) {
-          ctx.fillStyle = '#fef3c7'
-          ctx.fillRect(cx + sx - 1, sy - 1.5, 2, 3)
-        }
-      }
-
-      // 5. Advance Simulation State
-      if (!reducedMotion) {
-        phaseT += dt
-        if (phase === 'RUNUP') {
-          const prog = Math.min(1, phaseT / 0.85)
-          ballX = cx + 4
-          ballY = botStumpY + (1 - prog) * 38
-          ballZ = 0
-          if (prog >= 1) {
-            phase = 'BOWL'
-            phaseT = 0
-          }
-        } else if (phase === 'BOWL') {
-          const prog = Math.min(1, phaseT / 0.55)
-          ballX = cx + Math.sin(prog * Math.PI) * 3
-          ballY = botStumpY - prog * (botStumpY - topStumpY)
-          ballZ = Math.sin(prog * Math.PI) * 3
-          if (prog >= 1) {
-            phase = 'HIT'
-            phaseT = 0
-            if (outcome === 'WICKET') {
-              lastLabel = 'WICKET!'
-              labelColor = '#ef4444'
-              labelAlpha = 1
-              for (let i = 0; i < 4; i++) {
-                bails.push({
-                  x: cx,
-                  y: topStumpY,
-                  vx: (Math.random() - 0.5) * 90,
-                  vy: -30 - Math.random() * 55,
-                  angle: Math.random() * Math.PI,
-                  vAngle: (Math.random() - 0.5) * 14,
-                  life: 1,
-                })
-              }
-              ripples.push({ x: cx, y: topStumpY, r: 4, maxR: 60, color: '#ef4444', alpha: 0.85 })
-            } else if (outcome === 'FOUR') {
-              lastLabel = 'FOUR!'
-              labelColor = '#2dd4bf'
-              labelAlpha = 1
-            } else if (outcome === 'SIX') {
-              lastLabel = 'SIX!'
-              labelColor = '#fbbf24'
-              labelAlpha = 1
-            } else if (outcome === 'SINGLE') {
-              lastLabel = '1 RUN'
-              labelColor = '#38bdf8'
-              labelAlpha = 0.85
-            } else {
-              lastLabel = '• DOT'
-              labelColor = '#cbd5e1'
-              labelAlpha = 0.65
-            }
-          }
-        } else if (phase === 'HIT') {
-          const dur = outcome === 'SIX' ? 1.55 : outcome === 'FOUR' ? 1.25 : 0.95
-          const prog = Math.min(1, phaseT / dur)
-          if (outcome === 'FOUR' || outcome === 'SIX') {
-            const distScale = outcome === 'SIX' ? 1.07 : 0.99
-            const tx = cx + Math.cos(shotAngle) * rx * distScale
-            const ty = cy + Math.sin(shotAngle) * ry * distScale
-            ballX = cx + (tx - cx) * prog
-            ballY = topStumpY + (ty - topStumpY) * prog
-            ballZ = outcome === 'SIX' ? Math.sin(prog * Math.PI) * 26 : 0
-            trail.push({ x: ballX, y: ballY - ballZ, six: outcome === 'SIX' })
-            if (trail.length > 26) trail.shift()
-            if (prog >= 1 && ripples.length < 4) {
-              ripples.push({
-                x: ballX,
-                y: ballY,
-                r: 6,
-                maxR: outcome === 'SIX' ? 92 : 68,
-                color: outcome === 'SIX' ? '#fbbf24' : '#2dd4bf',
-                alpha: 0.9,
-              })
-            }
-          } else if (outcome === 'SINGLE') {
-            const tx = cx + Math.cos(shotAngle) * rx * 0.42
-            const ty = cy + Math.sin(shotAngle) * ry * 0.42
-            ballX = cx + (tx - cx) * Math.min(1, prog * 1.4)
-            ballY = topStumpY + (ty - topStumpY) * Math.min(1, prog * 1.4)
-            ballZ = 0
-            trail.push({ x: ballX, y: ballY, six: false })
-            if (trail.length > 12) trail.shift()
-            battersCross = prog
-          } else {
-            ballX = cx + Math.cos(shotAngle) * 14 * prog
-            ballY = topStumpY + Math.sin(shotAngle) * 14 * prog
-            ballZ = 0
-          }
-          if (prog >= 1) {
-            phase = 'RESET'
-            phaseT = 0
-          }
-        } else {
-          if (phaseT > 0.75) {
-            battersCross = 0
-            resetDelivery()
-          }
-        }
-        labelAlpha = Math.max(0, labelAlpha - dt * 0.55)
-      }
-
-      // 6. Shot Trail
-      if (trail.length > 1) {
-        for (let i = 1; i < trail.length; i++) {
-          const tAlpha = (i / trail.length) * 0.7
-          ctx.beginPath()
-          ctx.moveTo(trail[i - 1].x, trail[i - 1].y)
-          ctx.lineTo(trail[i].x, trail[i].y)
-          ctx.strokeStyle = trail[i].six ? `rgba(251, 191, 36, ${tAlpha})` : `rgba(45, 212, 191, ${tAlpha})`
-          ctx.lineWidth = trail[i].six ? 3.2 : 2.1
-          ctx.stroke()
-        }
-      }
-
-      // 7. Boundary / Wicket Ripples
-      for (let i = ripples.length - 1; i >= 0; i--) {
-        const rp = ripples[i]
-        rp.r += dt * 95
-        rp.alpha -= dt * 0.9
-        if (rp.alpha <= 0) {
-          ripples.splice(i, 1)
-          continue
-        }
-        ctx.beginPath()
-        ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2)
-        ctx.strokeStyle = rp.color
-        ctx.globalAlpha = Math.max(0, rp.alpha)
-        ctx.lineWidth = 3
-        ctx.stroke()
-        ctx.globalAlpha = 1
-      }
-
-      // 8. 11 Fielders (gentle drift + slight chase toward hit ball)
-      const drift = now * 0.0005
-      fielders.forEach((f, idx) => {
-        const ang = f.baseAngle + Math.sin(drift + idx * 1.1) * 0.05
-        let fx = cx + Math.cos(ang) * rx * f.baseDist
-        let fy = cy + Math.sin(ang) * ry * f.baseDist
-        if (phase === 'HIT' && (outcome === 'FOUR' || outcome === 'SINGLE')) {
-          const pull = Math.max(0, 1 - Math.hypot(fx - ballX, fy - ballY) / (rx * 0.65)) * 0.28
-          fx += (ballX - fx) * pull
-          fy += (ballY - fy) * pull
-        }
-        f.x = fx
-        f.y = fy
-        // Soft ground shadow
-        ctx.fillStyle = 'rgba(0,0,0,0.35)'
-        ctx.beginPath()
-        ctx.arc(fx + 1.5, fy + 2.5, 4.6, 0, Math.PI * 2)
-        ctx.fill()
-        // Royal blue jersey dot with crisp white rim
-        ctx.fillStyle = '#38bdf8'
-        ctx.strokeStyle = '#ffffff'
-        ctx.lineWidth = 1.2
-        ctx.beginPath()
-        ctx.arc(fx, fy, 4.4, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.stroke()
-      })
-
-      // 9. Two Batters (running between wickets on SINGLE!)
-      const b1Y = topStumpY + 8 + battersCross * (botStumpY - topStumpY - 16)
-      const b2Y = botStumpY - 8 - battersCross * (botStumpY - topStumpY - 16)
-      for (const [bx, by] of [
-        [cx - 4, b1Y],
-        [cx + 6, b2Y],
-      ]) {
-        ctx.fillStyle = '#fbbf24'
-        ctx.strokeStyle = '#0a1628'
-        ctx.lineWidth = 1.3
-        ctx.beginPath()
-        ctx.arc(bx, by, 5, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.stroke()
-      }
-
-      // Bowler running in
-      if (phase === 'RUNUP' || phase === 'BOWL') {
-        ctx.fillStyle = '#ef4444'
-        ctx.strokeStyle = '#ffffff'
-        ctx.lineWidth = 1.2
-        ctx.beginPath()
-        ctx.arc(ballX, ballY + 5, 4.6, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.stroke()
-      }
-
-      // 10. Flying Bails on Wicket
-      for (let i = bails.length - 1; i >= 0; i--) {
-        const b = bails[i]
-        b.x += b.vx * dt
-        b.y += b.vy * dt
-        b.angle += b.vAngle * dt
-        b.life -= dt * 1.1
-        if (b.life <= 0) {
-          bails.splice(i, 1)
-          continue
-        }
-        ctx.save()
-        ctx.translate(b.x, b.y)
-        ctx.rotate(b.angle)
-        ctx.globalAlpha = Math.max(0, b.life)
-        ctx.fillStyle = '#fde68a'
-        ctx.fillRect(-5, -1.5, 10, 3)
-        ctx.restore()
-      }
-
-      // 11. Active Match Ball
-      if (phase !== 'RESET') {
-        ctx.fillStyle = 'rgba(0,0,0,0.35)'
-        ctx.beginPath()
-        ctx.arc(ballX, ballY + 2, 3.2, 0, Math.PI * 2)
-        ctx.fill()
-
-        ctx.fillStyle = '#ff3b30'
-        ctx.strokeStyle = '#ffffff'
-        ctx.lineWidth = 1.1
-        ctx.beginPath()
-        ctx.arc(ballX, ballY - ballZ, 3.6 + ballZ * 0.1, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.stroke()
-      }
-
-      // 12. Subtle Callout Stamp near pitch
-      if (labelAlpha > 0.04 && lastLabel) {
-        ctx.save()
-        ctx.globalAlpha = labelAlpha * 0.85
-        ctx.font = '800 18px "Barlow Condensed", sans-serif'
-        ctx.textAlign = 'center'
-        ctx.fillStyle = labelColor
-        ctx.fillText(lastLabel, cx, cy - ry * 0.28)
-        ctx.restore()
-      }
-
-      raf = requestAnimationFrame(render)
     }
 
-    raf = requestAnimationFrame(render)
+    const drawTree = (x: number, y: number, s: number) => {
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.scale(s, s)
+      ctx.fillStyle = '#73533A'
+      ctx.fillRect(-5, -34, 10, 34)
+      ctx.fillStyle = '#6A913F'
+      ctx.beginPath()
+      ctx.moveTo(0, -86)
+      ctx.lineTo(28, -56)
+      ctx.lineTo(22, -26)
+      ctx.lineTo(-22, -26)
+      ctx.lineTo(-28, -56)
+      ctx.closePath()
+      ctx.fill()
+      ctx.fillStyle = '#89B056'
+      ctx.beginPath()
+      ctx.moveTo(0, -86)
+      ctx.lineTo(28, -56)
+      ctx.lineTo(0, -40)
+      ctx.closePath()
+      ctx.fill()
+      ctx.restore()
+    }
+
+    const drawPlayer = (x: number, y: number, s: number, jersey: string, helmet: string, swing: number, isBatter: boolean) => {
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.scale(s, s)
+      // Shadow
+      ctx.fillStyle = 'rgba(30,25,22,0.18)'
+      ctx.beginPath()
+      ctx.ellipse(0, 2, 16, 4.5, 0, 0, Math.PI * 2)
+      ctx.fill()
+      // Legs / pads
+      ctx.fillStyle = '#FAF7F0'
+      ctx.fillRect(-9, -24, 7, 24)
+      ctx.fillRect(2, -24, 7, 24)
+      // Torso Jersey
+      ctx.fillStyle = jersey
+      ctx.beginPath()
+      ctx.moveTo(-12, -52)
+      ctx.lineTo(12, -52)
+      ctx.lineTo(10, -24)
+      ctx.lineTo(-10, -24)
+      ctx.closePath()
+      ctx.fill()
+      // Head
+      ctx.fillStyle = '#E0A97E'
+      ctx.beginPath()
+      ctx.arc(0, -64, 10, 0, Math.PI * 2)
+      ctx.fill()
+      // Helmet / Cap
+      ctx.fillStyle = helmet
+      ctx.beginPath()
+      ctx.arc(0, -66, 11, Math.PI, 0)
+      ctx.fill()
+      ctx.fillRect(-11, -66, 24, 3)
+      // Bat / Bowling Arm
+      if (isBatter) {
+        ctx.save()
+        ctx.translate(10, -40)
+        ctx.rotate(swing)
+        ctx.fillStyle = '#C88E51'
+        ctx.fillRect(-2.5, -2, 6, 32)
+        ctx.fillStyle = '#C82560'
+        ctx.fillRect(-2.5, -10, 5, 10)
+        ctx.restore()
+      } else {
+        ctx.save()
+        ctx.translate(-10, -46)
+        ctx.rotate(swing)
+        ctx.fillStyle = jersey
+        ctx.fillRect(-3.5, -24, 7, 26)
+        ctx.fillStyle = '#C82560'
+        ctx.beginPath()
+        ctx.arc(0, -26, 4.2, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.restore()
+      }
+      ctx.restore()
+    }
+
+    const draw = (now: number) => {
+      t = now * 0.001
+      const cycle = (now - cycleStart) / 4800 // 4.8s per live ball
+      if (cycle >= 1) nextBall(now)
+      crowdWaveBoost = Math.max(0, crowdWaveBoost - 0.015)
+
+      // 1. WARM SUNLIT DAYLIGHT SKY (ZERO BLUE — cream, pale gold, soft apricot!)
+      const horizonY = h * 0.52
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY)
+      skyGrad.addColorStop(0, '#E9DFC9')
+      skyGrad.addColorStop(0.55, '#F7EEDB')
+      skyGrad.addColorStop(1, '#FBE6C9')
+      ctx.fillStyle = skyGrad
+      ctx.fillRect(0, 0, w, horizonY + 12)
+
+      // Soft warm sun glow behind clouds
+      const sunGrad = ctx.createRadialGradient(w * 0.72, h * 0.16, 10, w * 0.72, h * 0.16, Math.max(w, h) * 0.35)
+      sunGrad.addColorStop(0, 'rgba(255, 248, 220, 0.92)')
+      sunGrad.addColorStop(0.4, 'rgba(255, 232, 185, 0.35)')
+      sunGrad.addColorStop(1, 'rgba(255, 232, 185, 0)')
+      ctx.fillStyle = sunGrad
+      ctx.fillRect(0, 0, w, horizonY)
+
+      // Drifting low-poly clouds
+      drawCloud(((w * 0.18 + t * 8) % (w + 220)) - 110, h * 0.14, 1.05)
+      drawCloud(((w * 0.58 + t * 5) % (w + 220)) - 110, h * 0.22, 0.85)
+      drawCloud(((w * 0.85 + t * 6.5) % (w + 220)) - 110, h * 0.11, 1.15)
+
+      // Soaring birds
+      ctx.strokeStyle = '#6E5F50'
+      ctx.lineWidth = 1.6
+      for (let i = 0; i < 4; i++) {
+        const bx = ((w * (0.2 + i * 0.19) + t * 22) % (w + 80)) - 40
+        const by = h * (0.14 + (i % 2) * 0.05) + Math.sin(t * 2 + i) * 5
+        const flap = Math.sin(t * 7 + i * 1.6) * 4
+        ctx.beginPath()
+        ctx.moveTo(bx - 7, by + flap)
+        ctx.quadraticCurveTo(bx - 3, by - 3, bx, by)
+        ctx.quadraticCurveTo(bx + 3, by - 3, bx + 7, by + flap)
+        ctx.stroke()
+      }
+
+      // Giant Pink Cricket-Ball Hot-Air Balloon (matching uploaded screenshot!)
+      drawBalloon(
+        w * 0.21 + Math.sin(t * 0.35) * 14,
+        h * 0.22 + Math.cos(t * 0.5) * 8,
+        Math.min(54, Math.max(30, w * 0.038)),
+        Math.sin(t * 0.45) * 0.06,
+      )
+
+      // Soft warm distant skyline silhouettes
+      ctx.fillStyle = '#E0D1B8'
+      for (let i = 0; i < 10; i++) {
+        const bw = w * 0.065
+        const bh = 55 + ((i * 37) % 65)
+        ctx.fillRect(w * 0.22 + i * bw * 0.92, horizonY - bh, bw * 0.78, bh)
+      }
+
+      // Tall Floodlights left & right
+      const flScale = Math.min(1.05, Math.max(0.62, w / 1280))
+      drawFloodlight(w * 0.14, horizonY + 18, flScale)
+      drawFloodlight(w * 0.79, horizonY + 18, flScale)
+
+      // Pavilion + Clock Tower on right (like uploaded screenshot!)
+      drawPavilion(w * 0.89, horizonY + 34, flScale * 0.88)
+
+      // 2. MULTI-TIERED PACKED STADIUM STANDS & AUDIENCE
+      const standTop = horizonY - 22
+      const standH = h * 0.14
+      const standGrad = ctx.createLinearGradient(0, standTop, 0, standTop + standH)
+      standGrad.addColorStop(0, '#BFA98B')
+      standGrad.addColorStop(1, '#8C785E')
+      ctx.fillStyle = standGrad
+      ctx.fillRect(0, standTop, w, standH)
+
+      // Stand roof trim (warm terracotta)
+      ctx.fillStyle = '#A84237'
+      ctx.fillRect(0, standTop - 8, w * 0.34, 8)
+      ctx.fillRect(w * 0.54, standTop - 8, w * 0.28, 8)
+
+      // Bleacher horizontal rows
+      ctx.strokeStyle = 'rgba(255,250,240,0.35)'
+      ctx.lineWidth = 1.5
+      for (let r = 0; r < 4; r++) {
+        const ry = standTop + 14 + r * (standH / 4.2)
+        ctx.beginPath()
+        ctx.moveTo(0, ry)
+        ctx.lineTo(w, ry)
+        ctx.stroke()
+      }
+
+      // Animated cheering audience spectators (multiple tiers!)
+      const cheerWave = crowdWaveBoost > 0.1 ? crowdWaveBoost * 5.5 : 0
+      for (const sp of spectators) {
+        const sx = sp.xFrac * w
+        const baseY = standTop + 18 + sp.tier * (standH / 4.1)
+        const bob = Math.abs(Math.sin(t * 2.8 + sp.phase)) * (1.8 + cheerWave)
+        const sy = baseY - bob
+        ctx.fillStyle = sp.color
+        // Body
+        ctx.fillRect(sx - 3.2 * sp.size, sy - 6 * sp.size, 6.4 * sp.size, 9 * sp.size)
+        // Head
+        ctx.fillStyle = '#E6B892'
+        ctx.beginPath()
+        ctx.arc(sx, sy - 8.8 * sp.size, 3.1 * sp.size, 0, Math.PI * 2)
+        ctx.fill()
+      }
+
+      // Sunlit stadium trees framing outfield
+      drawTree(w * 0.05, standTop + standH + 8, flScale * 0.85)
+      drawTree(w * 0.32, standTop + standH + 6, flScale * 0.72)
+      drawTree(w * 0.67, standTop + standH + 8, flScale * 0.78)
+
+      // Boundary Rope
+      const fieldTop = standTop + standH - 2
+      ctx.fillStyle = '#FAF4E8'
+      ctx.fillRect(0, fieldTop, w, 5)
+      ctx.fillStyle = '#C82560'
+      for (let bx = 0; bx < w; bx += 42) {
+        ctx.fillRect(bx, fieldTop, 20, 5)
+      }
+
+      // 3. SUNLIT GOLDEN-GREEN OUTFIELD (warm olive/meadow green — ZERO blue!)
+      const turfGrad = ctx.createLinearGradient(0, fieldTop + 5, 0, h)
+      turfGrad.addColorStop(0, '#A5BC72')
+      turfGrad.addColorStop(0.45, '#8FA95B')
+      turfGrad.addColorStop(1, '#C5A978')
+      ctx.fillStyle = turfGrad
+      ctx.fillRect(0, fieldTop + 5, w, h - fieldTop)
+
+      // Soft sunlit diagonal mowing stripes
+      ctx.fillStyle = 'rgba(255, 248, 224, 0.14)'
+      for (let i = 0; i < 8; i += 2) {
+        ctx.fillRect((w / 8) * i, fieldTop + 5, w / 8, h - fieldTop)
+      }
+
+      // 4. SANDY 22-YARD CRICKET PITCH (perspective trapezoid!)
+      const pitchTopY = fieldTop + 26
+      const pitchBotY = h + 10
+      const pGrad = ctx.createLinearGradient(0, pitchTopY, 0, pitchBotY)
+      pGrad.addColorStop(0, '#D9BC8C')
+      pGrad.addColorStop(1, '#C49E68')
+      ctx.fillStyle = pGrad
+      ctx.beginPath()
+      ctx.moveTo(w * 0.44, pitchTopY)
+      ctx.lineTo(w * 0.56, pitchTopY)
+      ctx.lineTo(w * 0.72, pitchBotY)
+      ctx.lineTo(w * 0.28, pitchBotY)
+      ctx.closePath()
+      ctx.fill()
+
+      // White Crease Lines & Stumps
+      ctx.strokeStyle = 'rgba(255,253,248,0.85)'
+      ctx.lineWidth = 2.5
+      const creaseTop = pitchTopY + 18
+      const creaseBot = h * 0.86
+      ctx.beginPath()
+      ctx.moveTo(w * 0.445, creaseTop)
+      ctx.lineTo(w * 0.555, creaseTop)
+      ctx.moveTo(w * 0.34, creaseBot)
+      ctx.lineTo(w * 0.66, creaseBot)
+      ctx.stroke()
+
+      // Far Stumps
+      ctx.fillStyle = '#FFFDF7'
+      for (let s = -1; s <= 1; s++) {
+        ctx.fillRect(w * 0.5 + s * 5, pitchTopY - 12, 2.5, 16)
+      }
+      // Near Stumps (wobble on wicket!)
+      const stumpTilt = outcome === 'WICKET' && cycle > 0.36 && cycle < 0.75 ? (cycle - 0.36) * 2.2 : 0
+      for (let s = -1; s <= 1; s++) {
+        ctx.save()
+        ctx.translate(w * 0.5 + s * 10, creaseBot + 14)
+        ctx.rotate(s === 1 ? stumpTilt : -stumpTilt * 0.5)
+        ctx.fillStyle = '#FFFDF7'
+        ctx.fillRect(-2, -32, 4, 32)
+        ctx.restore()
+      }
+
+      // 5. LIVE ONGOING MATCH ANIMATION (Bowler -> Delivery -> Bat Swing -> Ball Flight -> Crowd Wave!)
+      const pScale = Math.min(1.15, Math.max(0.7, w / 1180))
+      const bowlerY = pitchTopY + 16 + Math.min(1, cycle / 0.28) * 14
+      const bowlerSwing = cycle < 0.3 ? -Math.PI * 0.6 + cycle * 9.5 : 0.4
+      const batterSwing = cycle > 0.28 && cycle < 0.48 ? -0.9 + (cycle - 0.28) * 8.2 : -0.35
+
+      // Fielders around outfield
+      drawPlayer(w * 0.22, fieldTop + 42, pScale * 0.62, '#E2B442', '#C82560', 0, false)
+      drawPlayer(w * 0.74, fieldTop + 46, pScale * 0.62, '#E2B442', '#C82560', 0, false)
+      // Umpire standing calmly near bowler's end
+      drawPlayer(w * 0.43, pitchTopY + 26, pScale * 0.7, '#FFFDF7', '#1E1916', 0, false)
+      // Active Bowler (far crease)
+      drawPlayer(w * 0.52, bowlerY, pScale * 0.74, '#E2B442', '#C82560', bowlerSwing, false)
+      // Active Batter (foreground left crease)
+      drawPlayer(w * 0.17, h * 0.90, pScale * 1.48, '#C82560', '#1E1916', batterSwing, true)
+      // Non-striker near right edge
+      drawPlayer(w * 0.37, h * 0.76, pScale * 0.85, '#C82560', '#E2B442', 0, true)
+
+      // Flying Pink Leather Match Ball & Arc Trail
+      if (cycle < 0.34) {
+        const u = cycle / 0.34
+        const bx = w * (0.52 - u * 0.02)
+        const by = bowlerY + (creaseBot - bowlerY) * u - Math.sin(u * Math.PI) * 16
+        ctx.fillStyle = '#E84384'
+        ctx.beginPath()
+        ctx.arc(bx, by, 3.8 + u * 3.5, 0, Math.PI * 2)
+        ctx.fill()
+      } else if (outcome !== 'WICKET' && cycle < 0.86) {
+        const u = (cycle - 0.34) / 0.52
+        const dist = outcome === 'SIX' ? h * 0.46 : outcome === 'FOUR' ? h * 0.32 : h * 0.16
+        const bx = w * 0.5 + Math.sin(shotAngle) * dist * 1.4 * u
+        const by = creaseBot - dist * u - Math.sin(u * Math.PI) * (outcome === 'SIX' ? 95 : 28)
+        ctx.strokeStyle = outcome === 'SIX' ? 'rgba(200,37,96,0.5)' : 'rgba(255,253,245,0.65)'
+        ctx.lineWidth = outcome === 'SIX' ? 3 : 2
+        ctx.beginPath()
+        ctx.moveTo(w * 0.5, creaseBot)
+        ctx.quadraticCurveTo(w * 0.5 + Math.sin(shotAngle) * dist * 0.65, creaseBot - dist * 0.5 - 60, bx, by)
+        ctx.stroke()
+        ctx.fillStyle = '#E84384'
+        ctx.beginPath()
+        ctx.arc(bx, by, 5.5, 0, Math.PI * 2)
+        ctx.fill()
+        if (u > 0.15 && u < 0.35 && (outcome === 'FOUR' || outcome === 'SIX')) {
+          crowdWaveBoost = 1
+          bannerText = outcome === 'SIX' ? 'SIX!' : 'FOUR!'
+          bannerAlpha = 0.85
+        }
+      } else if (outcome === 'WICKET' && cycle < 0.65) {
+        crowdWaveBoost = 1
+        bannerText = 'WICKET!'
+        bannerAlpha = 0.85
+      }
+
+      // Subtle floating match callout
+      if (bannerAlpha > 0.02) {
+        ctx.save()
+        ctx.globalAlpha = bannerAlpha
+        ctx.font = '800 18px "Barlow Condensed", sans-serif'
+        ctx.fillStyle = '#1E1916'
+        ctx.fillText(bannerText, w * 0.5 + 24, fieldTop + 42)
+        ctx.restore()
+        bannerAlpha *= 0.96
+      }
+
+      // Very soft daylight ivory veil so foreground UI text always stays super crisp
+      ctx.fillStyle = 'rgba(250, 246, 238, 0.18)'
+      ctx.fillRect(0, 0, w, h)
+
+      rafId = window.requestAnimationFrame(draw)
+    }
+
+    rafId = window.requestAnimationFrame(draw)
     return () => {
-      cancelAnimationFrame(raf)
-      window.removeEventListener('resize', onResize)
+      window.removeEventListener('resize', resize)
+      window.cancelAnimationFrame(rafId)
     }
   }, [])
 
   return (
-    <div className="fixed inset-0 -z-20 pointer-events-none overflow-hidden" aria-hidden="true">
-      <canvas ref={canvasRef} className="w-full h-full block" />
-      {/* Dark Royal Navy Broadcast Scrim so foreground UI stays 100% crisp */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(ellipse 80% 60% at 50% 45%, rgba(10, 22, 40, 0.38) 0%, rgba(10, 22, 40, 0.72) 72%, rgba(7, 16, 30, 0.88) 100%)',
-        }}
-      />
-    </div>
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="fixed inset-0 -z-10 h-full w-full pointer-events-none"
+    />
   )
 }

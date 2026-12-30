@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FastForward, Pause, Play, ArrowRight } from 'lucide-react'
-import type { MatchSimulationResult } from '../data/types'
+import type { MatchBallEvent, MatchSimulationResult } from '../data/types'
 import { FORMAT_META } from '../data/indiaConditions'
 
 interface LiveScoreboardSimProps {
@@ -24,6 +24,16 @@ const SPEED_MS: Record<Speed, number> = {
   16: 46,
 }
 
+const ORDINAL = ['1st', '2nd', '3rd', '4th']
+
+interface FlatBall extends MatchBallEvent {
+  innIndex: number
+  innTeamName: string
+  innShort: string
+  oppShort: string
+  isFollowOn?: boolean
+}
+
 export function LiveScoreboardSim({
   match,
   teamBShort,
@@ -36,12 +46,32 @@ export function LiveScoreboardSim({
   nextLabel = 'Next Match',
   onComplete,
 }: LiveScoreboardSimProps) {
-  const chaseInnings = match.innings[match.innings.length - 1]
-  const balls = chaseInnings.ballLog
+  const isTest = match.format === 'TEST'
+
+  // Flatten all logged innings into one continuous timeline (all 4 innings for 5-day Test!)
+  const flatBalls = useMemo<FlatBall[]>(() => {
+    const list: FlatBall[] = []
+    match.innings.forEach((inn, idx) => {
+      const innShort = inn.teamId === match.teamAId ? teamAShort : teamBShort
+      const oppShort = inn.teamId === match.teamAId ? teamBShort : teamAShort
+      for (const b of inn.ballLog) {
+        list.push({
+          ...b,
+          innIndex: idx,
+          innTeamName: inn.teamName,
+          innShort,
+          oppShort,
+          isFollowOn: inn.isFollowOn,
+        })
+      }
+    })
+    return list
+  }, [match, teamAShort, teamBShort])
+
   const [speed, setSpeed] = useState<Speed>(defaultSpeed)
   const [paused, setPaused] = useState(false)
   const [cursor, setCursor] = useState(0)
-  const finished = cursor >= balls.length
+  const finished = cursor >= flatBalls.length
 
   useEffect(() => {
     setCursor(0)
@@ -59,30 +89,58 @@ export function LiveScoreboardSim({
       setCursor((c) => c + 1)
     }, SPEED_MS[speed])
     return () => window.clearTimeout(timer)
-  }, [cursor, balls.length, finished, speed, paused, showNextButton, onComplete])
+  }, [cursor, flatBalls.length, finished, speed, paused, showNextButton, autoAdvance, onComplete])
 
-  const safeIdx = Math.min(cursor, Math.max(0, balls.length - 1))
-  const current = balls[safeIdx]
-  const seen = useMemo(() => balls.slice(0, safeIdx + 1), [balls, safeIdx])
-  const recent6 = seen.slice(-6)
-  const legalBalls = Math.min(safeIdx + 1, chaseInnings.balls)
-  const maxBalls = match.format === 'TEST' ? 420 : FORMAT_META[match.format].overs * 6
-  const ballsLeft = Math.max(0, maxBalls - legalBalls)
+  const safeIdx = Math.min(cursor, Math.max(0, flatBalls.length - 1))
+  const current = flatBalls[safeIdx]
+  const curInnIdx = current?.innIndex ?? 0
+  const activeInn = match.innings[curInnIdx] ?? match.innings[match.innings.length - 1]
+  const seenInInn = useMemo(
+    () => flatBalls.slice(0, safeIdx + 1).filter((b) => b.innIndex === curInnIdx),
+    [flatBalls, safeIdx, curInnIdx],
+  )
+  const recent6 = seenInInn.slice(-6)
   const [runsText, wktsText] = (current?.scoreText ?? '0/0').split('/')
-  const runsNum = Number(runsText) || 0
-  const target = match.target ?? (chaseInnings.runs + 1)
-  const needed = Math.max(0, target - runsNum)
-  const crr = legalBalls > 0 ? ((runsNum * 6) / legalBalls).toFixed(2) : '0.00'
-  const rrr = ballsLeft > 0 ? ((needed * 6) / ballsLeft).toFixed(2) : '0.00'
+  const runsNum = Number(runsText.replace('d', '')) || 0
+  const oversPlayed = current ? current.over + current.ball / 6 : 0
+  const crr = oversPlayed > 0.1 ? (runsNum / oversPlayed).toFixed(2) : '0.00'
   const winProb = current?.winProbAfter ?? 50
 
-  // Compute LIVE person-by-person batting & bowling scoreboard directly from balls seen so far!
+  // Compute live Lead/Trail/Target for Test or Chase
+  const statusLine = useMemo(() => {
+    if (finished) return match.marginText
+    if (!isTest) {
+      const target = match.target ?? (activeInn.runs + 1)
+      const needed = Math.max(0, target - runsNum)
+      const ballsLeft = Math.max(0, FORMAT_META[match.format].overs * 6 - Math.round(oversPlayed * 6))
+      return `Need ${needed} runs off ${ballsLeft} balls · Target ${target}`
+    }
+    // Authentic Test Lead / Trail / Target calculation!
+    const prevInns = match.innings.slice(0, curInnIdx)
+    const teamTotals: Record<string, number> = {}
+    for (const pi of prevInns) teamTotals[pi.teamId] = (teamTotals[pi.teamId] ?? 0) + pi.runs
+    const myTotal = (teamTotals[activeInn.teamId] ?? 0) + runsNum
+    const oppId = activeInn.teamId === match.teamAId ? match.teamBId : match.teamAId
+    const oppTotal = teamTotals[oppId] ?? 0
+    if (curInnIdx === 0) return `Day ${current?.day ?? 1} · ${current?.session ?? 'Morning'} Session`
+    if (curInnIdx === 3) {
+      const need = Math.max(0, oppTotal + 1 - myTotal)
+      return `Target ${oppTotal - (teamTotals[activeInn.teamId] ?? 0) + 1} · Need ${need} more`
+    }
+    const diff = myTotal - oppTotal
+    if (diff > 0) return `${current?.innShort} lead by ${diff} runs`
+    if (diff < 0) return `${current?.innShort} trail by ${Math.abs(diff)} runs`
+    return 'Scores level!'
+  }, [finished, match, isTest, activeInn, runsNum, oversPlayed, curInnIdx, current])
+
+  // Live player-by-player scorecard inside active innings
   const { liveBatters, liveBowlers } = useMemo(() => {
     const bat = new Map<string, { id: string; name: string; runs: number; balls: number; fours: number; sixes: number; out: boolean; dismissal: string }>()
     const bowl = new Map<string, { id: string; name: string; balls: number; runs: number; wickets: number }>()
-    for (const b of seen) {
+    for (const b of seenInInn) {
+      const inc = isTest ? 3 : 1
       const bt = bat.get(b.batterId) ?? { id: b.batterId, name: b.batterName, runs: 0, balls: 0, fours: 0, sixes: 0, out: false, dismissal: 'not out' }
-      bt.balls += 1
+      bt.balls += inc
       bt.runs += b.runs
       if (b.isSix) bt.sixes += 1
       else if (b.isBoundary) bt.fours += 1
@@ -93,30 +151,37 @@ export function LiveScoreboardSim({
       bat.set(b.batterId, bt)
 
       const bw = bowl.get(b.bowlerId) ?? { id: b.bowlerId, name: b.bowlerName, balls: 0, runs: 0, wickets: 0 }
-      bw.balls += 1
+      bw.balls += inc
       bw.runs += b.runs
       if (b.isWicket) bw.wickets += 1
       bowl.set(b.bowlerId, bw)
     }
-    return {
-      liveBatters: Array.from(bat.values()),
-      liveBowlers: Array.from(bowl.values()),
-    }
-  }, [seen])
+    return { liveBatters: Array.from(bat.values()), liveBowlers: Array.from(bowl.values()) }
+  }, [seenInInn, isTest])
+
+  // Jump straight to start of an innings (great for Test matches!)
+  function jumpToInnings(idx: number) {
+    const first = flatBalls.findIndex((b) => b.innIndex === idx)
+    if (first >= 0) setCursor(first)
+  }
 
   return (
-    <div className="war-panel chamfer p-4 sm:p-6 space-y-5 border-turf/60 overflow-hidden">
-      {/* Broadcast Boundary Rope Strip */}
+    <div className="war-panel chamfer p-4 sm:p-6 space-y-5 overflow-hidden">
       <div className="cricket-rope-bar -mx-4 sm:-mx-6 -mt-4 sm:-mt-6 mb-2 rounded-none" />
-      {/* Top Broadcast Bar: 4X, 8X, 16X, SKIP, Next Match */}
+
+      {/* Top Broadcast Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-war-border">
         <div>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-widest text-turf-bright">
-            <span className={`h-2 w-2 rounded-full ${finished ? 'bg-gold' : 'bg-cherry animate-pulse'}`} />
-            {matchLabel ? `${matchLabel} · ` : ''}Live Scoreboard · {match.format}
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-widest text-gold">
+            <span className={`h-2 w-2 rounded-full ${finished ? 'bg-text-primary' : 'bg-gold animate-pulse'}`} />
+            {matchLabel ? `${matchLabel} · ` : ''}
+            {isTest
+              ? `5-Day Test · Day ${current?.day ?? 1} · ${current?.session ?? 'Morning'}`
+              : `Live Scoreboard · ${match.format}`}
           </span>
           <p className="text-xs text-text-muted mt-0.5">
-            {teamAShort} set {target - 1} · {teamBShort} chasing {target}
+            {teamAShort} vs {teamBShort}
+            {match.followOnEnforced ? ' · Follow-On (f/o) Enforced!' : ''}
           </p>
         </div>
 
@@ -127,7 +192,7 @@ export function LiveScoreboardSim({
               type="button"
               onClick={() => setSpeed(s)}
               className={`px-3 py-1.5 font-display text-xs font-bold uppercase chamfer-sm border ${
-                speed === s ? 'bg-gold text-war border-gold' : 'bg-war text-text-muted border-war-border hover:text-text-primary'
+                speed === s ? 'bg-gold text-white border-gold' : 'bg-war text-text-primary border-war-border hover:border-gold'
               }`}
             >
               {s}X
@@ -145,24 +210,19 @@ export function LiveScoreboardSim({
             <button
               type="button"
               onClick={() => {
-                setCursor(balls.length)
+                setCursor(flatBalls.length)
                 if (!showNextButton) onComplete()
               }}
-              className="inline-flex items-center gap-1 px-3 py-1.5 bg-turf text-war font-display text-xs font-bold uppercase chamfer-sm"
+              className="inline-flex items-center gap-1 px-3 py-1.5 bg-text-primary text-war font-display text-xs font-bold uppercase chamfer-sm"
             >
               <FastForward className="h-3.5 w-3.5" /> Skip
             </button>
-          )}
-          {!canSkip && !finished && (
-            <span className="px-2.5 py-1.5 bg-war border border-war-border text-[10px] font-display uppercase text-text-muted chamfer-sm">
-              AI Match
-            </span>
           )}
           {(finished || showNextButton) && (
             <button
               type="button"
               onClick={onComplete}
-              className="inline-flex items-center gap-1 px-3.5 py-1.5 bg-cyan text-war font-display text-xs font-bold uppercase chamfer-sm"
+              className="inline-flex items-center gap-1 px-3.5 py-1.5 bg-gold text-white font-display text-xs font-bold uppercase chamfer-sm"
             >
               {nextLabel} <ArrowRight className="h-3.5 w-3.5" />
             </button>
@@ -170,57 +230,68 @@ export function LiveScoreboardSim({
         </div>
       </div>
 
-      {/* Main Score & Rate Strip */}
+      {/* Innings Tabs for 5-Day Test */}
+      {isTest && match.innings.length > 1 && (
+        <div className="flex flex-wrap gap-1.5">
+          {match.innings.map((inn, idx) => {
+            const hasLogs = flatBalls.some((b) => b.innIndex === idx)
+            const active = curInnIdx === idx
+            return (
+              <button
+                key={idx}
+                type="button"
+                disabled={!hasLogs}
+                onClick={() => jumpToInnings(idx)}
+                className={`px-3 py-1.5 text-[11px] font-display font-bold uppercase chamfer-sm border disabled:opacity-40 ${
+                  active ? 'bg-gold text-white border-gold' : 'bg-war text-text-primary border-war-border hover:border-gold'
+                }`}
+              >
+                {ORDINAL[idx] ?? `#${idx + 1}`} Inn{inn.isFollowOn ? ' (f/o)' : ''}{' '}
+                {idx < curInnIdx || finished ? `· ${inn.runs}/${inn.wickets}${inn.declared ? 'd' : ''}` : ''}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Main Score & Match Situation */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
         <div className="md:col-span-5 bg-war border border-war-border p-4 chamfer-sm text-center">
           <p className="font-display text-xs font-bold uppercase tracking-widest text-text-muted">
-            {teamBShort} {current?.day ? `· Day ${current.day}` : ''}
+            {current?.innShort ?? teamBShort}
+            {isTest ? ` · ${ORDINAL[curInnIdx] ?? ''} Inn${current?.isFollowOn ? ' (f/o)' : ''}` : ''}
           </p>
-          <p className="font-display text-5xl font-bold text-text-primary tabular-nums leading-none mt-2">
-            {runsNum}<span className="text-cherry">/{wktsText ?? 0}</span>
+          <p className="font-display text-5xl font-extrabold text-text-primary tabular-nums leading-none mt-2">
+            {runsNum}<span className="text-gold">/{wktsText ?? 0}</span>
           </p>
           <p className="mt-2 font-display text-xs uppercase tracking-wider text-gold tabular-nums">
-            Overs {current ? `${current.over}.${current.ball}` : '0.0'} · Target {target}
+            Overs {current ? `${current.over}.${current.ball}` : '0.0'} · RR {crr}
           </p>
-          {finished && (
-            <p className="mt-2 text-xs font-display font-bold uppercase text-turf-bright">
-              {match.marginText}
-            </p>
-          )}
         </div>
 
         <div className="md:col-span-7 space-y-3">
-          <div className="grid grid-cols-3 gap-2.5 text-center">
-            <div className="bg-war border border-war-border p-2.5 chamfer-sm">
-              <p className="font-display text-lg font-bold text-turf-bright tabular-nums">{needed}</p>
-              <p className="text-[10px] uppercase text-text-muted">Need</p>
-            </div>
-            <div className="bg-war border border-war-border p-2.5 chamfer-sm">
-              <p className="font-display text-lg font-bold text-cyan tabular-nums">{ballsLeft}</p>
-              <p className="text-[10px] uppercase text-text-muted">Balls Left</p>
-            </div>
-            <div className="bg-war border border-war-border p-2.5 chamfer-sm">
-              <p className="font-display text-lg font-bold text-gold tabular-nums">{crr} / {rrr}</p>
-              <p className="text-[10px] uppercase text-text-muted">CRR / RRR</p>
-            </div>
+          <div className="bg-war-elevated border border-war-border p-3 chamfer-sm text-center">
+            <p className="font-display text-sm sm:text-base font-bold uppercase text-text-primary">
+              {statusLine}
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-war-elevated/70 border border-war-border px-3.5 py-2 chamfer-sm text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-war border border-war-border px-3.5 py-2 chamfer-sm text-xs">
             <span><span className="text-text-muted mr-1">BAT:</span><strong className="font-display uppercase">{current?.batterName ?? '—'}</strong></span>
-            <span><span className="text-text-muted mr-1">BOWL:</span><strong className="font-display uppercase text-cyan">{current?.bowlerName ?? '—'}</strong></span>
+            <span><span className="text-text-muted mr-1">BOWL:</span><strong className="font-display uppercase text-gold">{current?.bowlerName ?? '—'}</strong></span>
             {current && (
-              <span className={`px-2 py-0.5 font-display font-bold uppercase text-[10px] chamfer-sm ${current.isWicket ? 'bg-cherry text-white' : current.isSix ? 'bg-gold text-war' : current.isBoundary ? 'bg-turf text-war' : 'bg-war text-text-muted'}`}>
-                {current.isWicket ? 'WICKET!' : current.isSix ? 'SIX!' : current.isBoundary ? 'FOUR!' : `${current.runs} RUN`}
+              <span className={`px-2 py-0.5 font-display font-bold uppercase text-[10px] chamfer-sm ${current.declared ? 'bg-text-primary text-war' : current.isWicket ? 'bg-text-primary text-war' : current.isSix || current.isBoundary ? 'bg-gold text-white' : 'bg-war-elevated text-text-primary'}`}>
+                {current.declared ? 'DECLARED!' : current.isWicket ? 'WICKET!' : current.isSix ? 'SIX!' : current.isBoundary ? 'FOUR!' : `${current.runs} RUN`}
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-display uppercase tracking-wider text-text-muted">Last 6:</span>
+            <span className="text-[10px] font-display uppercase tracking-wider text-text-muted">Recent:</span>
             <div className="flex gap-1.5">
               {recent6.map((b, i) => (
-                <span key={i} className={`h-7 w-7 flex items-center justify-center font-display text-xs font-bold chamfer-sm ${b.isWicket ? 'bg-cherry text-white' : b.isSix ? 'bg-gold text-war' : b.isBoundary ? 'bg-turf text-war' : 'bg-war border border-war-border text-text-primary'}`}>
-                  {b.isWicket ? 'W' : b.runs === 0 ? '•' : b.runs}
+                <span key={i} className={`h-7 w-7 flex items-center justify-center font-display text-xs font-bold chamfer-sm ${b.declared ? 'bg-text-primary text-war' : b.isWicket ? 'bg-text-primary text-war' : b.isSix || b.isBoundary ? 'bg-gold text-white' : 'bg-war border border-war-border text-text-primary'}`}>
+                  {b.declared ? 'D' : b.isWicket ? 'W' : b.runs === 0 ? '•' : b.runs}
                 </span>
               ))}
             </div>
@@ -228,21 +299,21 @@ export function LiveScoreboardSim({
         </div>
       </div>
 
-      {/* Live Commentary + Win Prob */}
+      {/* Live Commentary + Momentum Bar */}
       <div className="space-y-2">
         <p className="text-xs sm:text-sm text-text-primary bg-war border border-war-border px-3.5 py-2 chamfer-sm">
           {finished ? `RESULT: ${match.marginText} · PoM: ${match.playerOfMatch}` : current?.commentary ?? 'Match starting…'}
         </p>
-        <div className="h-2 bg-war overflow-hidden rounded-full">
-          <div className="h-full bg-gradient-to-r from-turf to-gold transition-all duration-100" style={{ width: `${winProb}%` }} />
+        <div className="h-2 bg-war-elevated overflow-hidden rounded-full">
+          <div className="h-full bg-gold transition-all duration-100" style={{ width: `${winProb}%` }} />
         </div>
       </div>
 
-      {/* LIVE Player-by-Player Scoreboard (Shown Right Inside the Match!) */}
+      {/* Live Player-by-Player Scoreboard */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-2 border-t border-war-border/70">
         <div className="bg-war border border-war-border p-3 chamfer-sm overflow-x-auto">
           <p className="font-display text-[10px] font-bold uppercase tracking-widest text-gold mb-2">
-            Live Batting Scoreboard ({teamBShort})
+            Live Batting ({current?.innShort ?? teamBShort})
           </p>
           <table className="w-full text-[11px]">
             <thead>
@@ -251,12 +322,11 @@ export function LiveScoreboardSim({
                 <th className="py-1 text-right">R</th>
                 <th className="py-1 text-right">B</th>
                 <th className="py-1 text-right">4/6</th>
-                <th className="py-1 text-right">SR</th>
               </tr>
             </thead>
             <tbody>
-              {liveBatters.map((b) => (
-                <tr key={b.id} className={`border-b border-war-border/30 last:border-0 ${current?.batterId === b.id && !finished ? 'bg-turf-soft/45' : ''}`}>
+              {liveBatters.slice(-7).map((b) => (
+                <tr key={b.id} className={`border-b border-war-border/30 last:border-0 ${current?.batterId === b.id && !finished ? 'bg-turf-soft' : ''}`}>
                   <td className="py-1 pr-2">
                     <span className="font-medium text-text-primary">
                       {b.name}{current?.batterId === b.id && !finished ? '*' : ''}
@@ -266,9 +336,6 @@ export function LiveScoreboardSim({
                   <td className="py-1 text-right font-display font-bold text-gold tabular-nums">{b.runs}</td>
                   <td className="py-1 text-right text-text-muted tabular-nums">{b.balls}</td>
                   <td className="py-1 text-right text-text-muted tabular-nums">{b.fours}/{b.sixes}</td>
-                  <td className="py-1 text-right text-turf-bright tabular-nums">
-                    {b.balls > 0 ? ((b.runs * 100) / b.balls).toFixed(0) : '0'}
-                  </td>
                 </tr>
               ))}
             </tbody>
@@ -276,8 +343,8 @@ export function LiveScoreboardSim({
         </div>
 
         <div className="bg-war border border-war-border p-3 chamfer-sm overflow-x-auto">
-          <p className="font-display text-[10px] font-bold uppercase tracking-widest text-cyan mb-2">
-            Live Bowling Scoreboard ({teamAShort})
+          <p className="font-display text-[10px] font-bold uppercase tracking-widest text-text-primary mb-2">
+            Live Bowling ({current?.oppShort ?? teamAShort})
           </p>
           <table className="w-full text-[11px]">
             <thead>
@@ -286,21 +353,17 @@ export function LiveScoreboardSim({
                 <th className="py-1 text-right">O</th>
                 <th className="py-1 text-right">R</th>
                 <th className="py-1 text-right">W</th>
-                <th className="py-1 text-right">Econ</th>
               </tr>
             </thead>
             <tbody>
-              {liveBowlers.map((w) => (
-                <tr key={w.id} className={`border-b border-war-border/30 last:border-0 ${current?.bowlerId === w.id && !finished ? 'bg-cyan-soft/45' : ''}`}>
+              {liveBowlers.slice(-6).map((w) => (
+                <tr key={w.id} className={`border-b border-war-border/30 last:border-0 ${current?.bowlerId === w.id && !finished ? 'bg-war-elevated' : ''}`}>
                   <td className="py-1 pr-2 font-medium text-text-primary">
                     {w.name}{current?.bowlerId === w.id && !finished ? '*' : ''}
                   </td>
                   <td className="py-1 text-right text-text-muted tabular-nums">{Math.floor(w.balls / 6)}.{w.balls % 6}</td>
                   <td className="py-1 text-right text-text-muted tabular-nums">{w.runs}</td>
-                  <td className="py-1 text-right font-display font-bold text-cyan tabular-nums">{w.wickets}</td>
-                  <td className="py-1 text-right text-text-muted tabular-nums">
-                    {w.balls > 0 ? ((w.runs * 6) / w.balls).toFixed(1) : '0.0'}
-                  </td>
+                  <td className="py-1 text-right font-display font-bold text-gold tabular-nums">{w.wickets}</td>
                 </tr>
               ))}
             </tbody>
