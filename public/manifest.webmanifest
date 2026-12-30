@@ -1,7 +1,7 @@
 {
   "name": "Chase It — Cricket Strategy & Simulator",
   "short_name": "Chase It",
-  "description": "Tactical cricket draft, Indian stadiums, 10-team Round-Robin & 3D mascot simulator (2006–present).",
+  "description": "Tactical cricket draft, Indian stadiums, 10-team Round-Robin & 3D cricket mascot simulator.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait-primary",

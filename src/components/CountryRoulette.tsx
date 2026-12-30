@@ -116,7 +116,7 @@ export function CountryRoulette({
 
       {!isSpinning && (
         <p className="text-center text-xs font-display font-bold uppercase tracking-wider text-turf-bright">
-          Showing up to 15 random players from <span style={{ color: badge.color }}>{targetCountry}</span>
+          Top Picks + Mostly Random from <span style={{ color: badge.color }}>{targetCountry}</span>
         </p>
       )}
     </div>

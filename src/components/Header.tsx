@@ -31,7 +31,7 @@ export function Header() {
               </p>
               <p className="text-[10px] font-display font-bold uppercase tracking-[0.22em] text-gold mt-0.5 flex items-center gap-1.5">
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-cherry animate-pulse" />
-                Live Cricket · 2006–Now
+                Live Cricket · India
               </p>
             </div>
           </Link>

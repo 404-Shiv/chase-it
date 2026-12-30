@@ -30,7 +30,7 @@ export function App() {
             <div className="flex items-center gap-2.5 text-center sm:text-left">
               <CricketLogo size={24} />
               <p>
-                Chase It (2006–Present) · T20 / ODI / Test / IPL · 15 IPL Teams (incl. Classic) · Pure 10-Team Round-Robin.
+                Chase It · T20 / ODI / Test / IPL · 15 IPL Teams (incl. Classic) · Pure 10-Team Round-Robin.
               </p>
             </div>
             <Link to="/about" className="font-mono font-bold text-gold hover:text-gold-bright transition-colors shrink-0">
