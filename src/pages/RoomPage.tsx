@@ -749,8 +749,8 @@ export function RoomPage() {
                 teamName={`🏆 #1 Champion · ${tournament.champion.teamName} (${tournament.champion.managerName})`}
                 archetype={tournament.champion.mascotType}
                 primaryColor={tournament.champion.primaryColor}
-                secondaryColor="#101c25"
-                accentColor="#f0b429"
+                secondaryColor="#1E1916"
+                accentColor="#C82560"
                 winEmote={tournament.champion.winEmote}
                 loseEmote={tournament.champion.loseEmote}
                 mood="DANCE"
@@ -764,8 +764,8 @@ export function RoomPage() {
                     teamName={`#10 · ${last.teamName} (${last.managerName})`}
                     archetype={last.mascotType}
                     primaryColor={last.primaryColor}
-                    secondaryColor="#101c25"
-                    accentColor="#38bdf8"
+                    secondaryColor="#1E1916"
+                    accentColor="#C82560"
                     winEmote={last.winEmote}
                     loseEmote={last.loseEmote}
                     mood="CRY"
@@ -871,8 +871,8 @@ export function RoomPage() {
                     teamName={`${inspectedTeamA.teamName} (${inspectedTeamA.isHuman ? inspectedTeamA.managerName : 'AI'})`}
                     archetype={inspectedTeamA.mascotType}
                     primaryColor={inspectedTeamA.primaryColor}
-                    secondaryColor="#101c25"
-                    accentColor="#f0b429"
+                    secondaryColor="#1E1916"
+                    accentColor="#C82560"
                     winEmote={inspectedTeamA.winEmote}
                     loseEmote={inspectedTeamA.loseEmote}
                     mood={inspectedMatch.winnerId === inspectedTeamA.teamId ? 'DANCE' : inspectedMatch.winnerId === 'DRAW' ? 'DRAW' : 'CRY'}
@@ -884,8 +884,8 @@ export function RoomPage() {
                     teamName={`${inspectedTeamB.teamName} (${inspectedTeamB.isHuman ? inspectedTeamB.managerName : 'AI'})`}
                     archetype={inspectedTeamB.mascotType}
                     primaryColor={inspectedTeamB.primaryColor}
-                    secondaryColor="#101c25"
-                    accentColor="#38bdf8"
+                    secondaryColor="#1E1916"
+                    accentColor="#C82560"
                     winEmote={inspectedTeamB.winEmote}
                     loseEmote={inspectedTeamB.loseEmote}
                     mood={inspectedMatch.winnerId === inspectedTeamB.teamId ? 'DANCE' : inspectedMatch.winnerId === 'DRAW' ? 'DRAW' : 'CRY'}

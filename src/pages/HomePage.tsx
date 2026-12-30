@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  Play, Shuffle, Users, ArrowUp, ArrowDown, FileBarChart2, Sparkles,
+  Play, Shuffle, Users, ArrowUp, ArrowDown, FileBarChart2, ChevronDown,
   Trophy, AlertTriangle, RotateCcw, Cpu, X, GripVertical,
 } from 'lucide-react'
 import {
@@ -62,6 +62,15 @@ const DIFFICULTIES: Difficulty[] = ['EASY', 'MEDIUM', 'HARD']
 
 export function HomePage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+
+  useEffect(() => {
+    if (searchParams.get('play') === '1') {
+      window.setTimeout(() => {
+        document.getElementById('setup-panel')?.scrollIntoView({ behavior: 'smooth' })
+      }, 120)
+    }
+  }, [searchParams])
 
   // Mandatory Pre-Game Selectors
   const [playerName, setPlayerName] = useState('')
@@ -357,32 +366,59 @@ export function HomePage() {
   return (
     <main id="main" className="min-h-screen bg-transparent py-8 px-4 sm:px-6">
       <div className="mx-auto max-w-7xl space-y-8">
-        {/* === STAGE 1: PRE-GAME SETUP === */}
+        {/* === STAGE 1: AIRY DAYLIGHT STADIUM LANDING (MATCHING UPLOADED SCREENSHOT!) === */}
         {stage === 'SETUP' && (
           <>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              <div className="lg:col-span-7 space-y-5">
-                <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-turf-soft border border-turf/50 text-turf-bright font-display text-xs font-bold uppercase tracking-widest">
-                  <span className="h-2 w-2 rounded-full bg-cherry animate-pulse" />
-                  <Sparkles className="h-3.5 w-3.5 text-gold" />
-                  Indian Stadium Broadcast · Live Cricket
-                </span>
-                <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl font-extrabold uppercase tracking-tight leading-[0.94] text-text-primary">
-                  CHASE <span className="text-turf">IT</span>.<br />
-                  Build Your <span className="text-gold">XI</span>.<br />
-                  Lift the Cup.
+            {/* Full-Viewport Minimal Hero — Only Title, Subtitle, Play Solo & Play With Friends */}
+            <section className="min-h-[78vh] sm:min-h-[82vh] flex flex-col items-center justify-center text-center px-2 relative">
+              <div className="space-y-4 sm:space-y-5 max-w-5xl mx-auto">
+                <h1 className="font-display font-black uppercase tracking-[0.06em] leading-[0.86] text-white hero-title-shadow text-[4.5rem] sm:text-[7.5rem] lg:text-[9.5rem] select-none">
+                  CHASE IT
                 </h1>
-                <p className="max-w-2xl text-sm sm:text-base text-text-muted leading-relaxed">
-                  Enter your name, pick any current or classic IPL franchise, scroll the country reel to draft players (drag & drop your batting order later!), watch live ball-by-ball scoreboards, and see your <strong>3D jersey mascot celebrate wins & react to losses</strong>.
+                <p className="text-sm sm:text-lg font-semibold text-white hero-title-shadow max-w-xl mx-auto tracking-wide">
+                  Draft your Playing XI. Play T20, ODI, 5-Day Test & IPL.
                 </p>
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => document.getElementById('setup-panel')?.scrollIntoView({ behavior: 'smooth' })}
+                    className="inline-flex items-center justify-center gap-2 bg-white hover:bg-gold hover:text-white text-text-primary font-display font-extrabold text-sm uppercase tracking-wider px-7 py-3.5 chamfer-pill shadow-lg transition-all hover:-translate-y-0.5"
+                  >
+                    Play solo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(`/room?format=${format}&difficulty=${difficulty}&basis=${scoreBasis}&name=${encodeURIComponent(playerName.trim() || 'Player')}`)
+                    }
+                    className="inline-flex items-center justify-center gap-2 bg-text-primary hover:bg-gold text-white font-display font-extrabold text-sm uppercase tracking-wider px-7 py-3.5 chamfer-pill shadow-lg transition-all hover:-translate-y-0.5"
+                  >
+                    Play with friends
+                  </button>
+                </div>
+              </div>
 
-                <div className="cricket-rope-bar max-w-md opacity-85" />
+              <button
+                type="button"
+                onClick={() => document.getElementById('setup-panel')?.scrollIntoView({ behavior: 'smooth' })}
+                className="mt-auto pt-12 inline-flex flex-col items-center gap-1 text-xs font-display font-bold uppercase tracking-widest text-white hero-title-shadow hover:text-gold transition-colors"
+              >
+                <span>Scroll down</span>
+                <ChevronDown className="h-4 w-4 animate-bounce" />
+              </button>
+            </section>
 
-                <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 sm:gap-3 pt-1">
+            {/* Quick Mode Launch & 3D Mascot Preview Strip (Below the Fold) */}
+            <div id="setup-panel" className="scroll-mt-24 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+              <div className="lg:col-span-7 war-panel chamfer p-5 sm:p-6 space-y-4">
+                <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">
+                  Choose Your Match · Instant Setup
+                </p>
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5">
                   <button
                     type="button"
                     onClick={() => startRun('SOLO', false)}
-                    className="inline-flex items-center justify-center gap-2 bg-turf hover:bg-turf-bright text-war font-display font-bold text-sm uppercase tracking-wider px-4 sm:px-5 py-3.5 rounded-xl shadow-[0_6px_20px_rgba(34,197,94,0.3)] transition-transform hover:-translate-y-0.5"
+                    className="inline-flex items-center justify-center gap-2 bg-gold hover:bg-gold-bright text-white font-display font-bold text-sm uppercase tracking-wider px-5 py-3 chamfer-sm shadow-md transition-transform hover:-translate-y-0.5"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     Play vs AI
@@ -390,7 +426,7 @@ export function HomePage() {
                   <button
                     type="button"
                     onClick={() => startRun('SOLO', true)}
-                    className="inline-flex items-center justify-center gap-2 bg-cyan hover:opacity-90 text-war font-display font-bold text-sm uppercase tracking-wider px-4 sm:px-5 py-3.5 rounded-xl shadow-[0_6px_20px_rgba(56,189,248,0.28)] transition-transform hover:-translate-y-0.5"
+                    className="inline-flex items-center justify-center gap-2 bg-text-primary hover:bg-gold text-white font-display font-bold text-sm uppercase tracking-wider px-5 py-3 chamfer-sm shadow-md transition-transform hover:-translate-y-0.5"
                   >
                     <Trophy className="h-4 w-4" />
                     Tournament
@@ -398,9 +434,9 @@ export function HomePage() {
                   <button
                     type="button"
                     onClick={() => startRun('RANDOM', false)}
-                    className="inline-flex items-center justify-center gap-2 bg-gold hover:bg-gold-bright text-war font-display font-bold text-sm uppercase tracking-wider px-4 sm:px-5 py-3.5 rounded-xl shadow-[0_6px_20px_rgba(245,185,53,0.28)] transition-transform hover:-translate-y-0.5"
+                    className="inline-flex items-center justify-center gap-2 bg-war-elevated hover:border-gold border border-war-border text-text-primary font-display font-bold text-sm uppercase tracking-wider px-5 py-3 chamfer-sm transition-colors"
                   >
-                    <Shuffle className="h-4 w-4" />
+                    <Shuffle className="h-4 w-4 text-gold" />
                     Random Mode
                   </button>
                   <button
@@ -408,26 +444,25 @@ export function HomePage() {
                     onClick={() =>
                       navigate(`/room?format=${format}&difficulty=${difficulty}&basis=${scoreBasis}&name=${encodeURIComponent(playerName.trim() || 'Player')}`)
                     }
-                    className="inline-flex items-center justify-center gap-2 bg-war-card hover:border-gold border border-war-border text-text-primary font-display font-bold text-sm uppercase tracking-wider px-4 sm:px-5 py-3.5 rounded-xl transition-colors"
+                    className="inline-flex items-center justify-center gap-2 bg-war-card hover:border-gold border border-war-border text-text-primary font-display font-bold text-sm uppercase tracking-wider px-5 py-3 chamfer-sm transition-colors"
                   >
-                    <Users className="h-4 w-4 text-cyan" />
+                    <Users className="h-4 w-4 text-gold" />
                     10-Team Room
                   </button>
                 </div>
 
-                {/* Live Broadcast Quick Stats Strip */}
-                <div className="grid grid-cols-3 gap-2 max-w-md pt-1">
-                  <div className="bg-war-card/85 border border-war-border rounded-lg px-3 py-2 text-center">
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  <div className="bg-war border border-war-border chamfer-sm px-3 py-2 text-center">
                     <p className="font-display text-lg font-extrabold text-gold leading-none tabular-nums">138</p>
                     <p className="text-[9px] font-display uppercase tracking-widest text-text-muted mt-0.5">Players</p>
                   </div>
-                  <div className="bg-war-card/85 border border-war-border rounded-lg px-3 py-2 text-center">
-                    <p className="font-display text-lg font-extrabold text-turf-bright leading-none tabular-nums">10</p>
+                  <div className="bg-war border border-war-border chamfer-sm px-3 py-2 text-center">
+                    <p className="font-display text-lg font-extrabold text-text-primary leading-none tabular-nums">10</p>
                     <p className="text-[9px] font-display uppercase tracking-widest text-text-muted mt-0.5">Stadiums</p>
                   </div>
-                  <div className="bg-war-card/85 border border-war-border rounded-lg px-3 py-2 text-center">
-                    <p className="font-display text-lg font-extrabold text-cyan leading-none tabular-nums">70</p>
-                    <p className="text-[9px] font-display uppercase tracking-widest text-text-muted mt-0.5">Matches/Cup</p>
+                  <div className="bg-war border border-war-border chamfer-sm px-3 py-2 text-center">
+                    <p className="font-display text-lg font-extrabold text-gold leading-none tabular-nums">5-Day</p>
+                    <p className="text-[9px] font-display uppercase tracking-widest text-text-muted mt-0.5">Test · f/o</p>
                   </div>
                 </div>
               </div>
@@ -1172,8 +1207,8 @@ export function HomePage() {
                 teamName={`#1 Champion · ${soloTournament.champion.teamName}`}
                 archetype={soloTournament.champion.mascotType}
                 primaryColor={soloTournament.champion.primaryColor}
-                secondaryColor="#101c25"
-                accentColor="#f0b429"
+                secondaryColor="#1E1916"
+                accentColor="#C82560"
                 winEmote={soloTournament.champion.winEmote}
                 loseEmote={soloTournament.champion.loseEmote}
                 mood="DANCE"
@@ -1187,8 +1222,8 @@ export function HomePage() {
                     teamName={`#10 · ${last.teamName}`}
                     archetype={last.mascotType}
                     primaryColor={last.primaryColor}
-                    secondaryColor="#101c25"
-                    accentColor="#38bdf8"
+                    secondaryColor="#1E1916"
+                    accentColor="#C82560"
                     winEmote={last.winEmote}
                     loseEmote={last.loseEmote}
                     mood="CRY"
