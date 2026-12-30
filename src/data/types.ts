@@ -163,6 +163,20 @@ export interface RoomTeamMeta {
   loseEmote: LoseEmote
 }
 
+export type IntentFrequency = 'ONCE' | 'EVERY_5' | 'EVERY_10'
+
+export interface RoomGameSettings {
+  draftStyle: 'ERA_SQUAD' | 'COUNTRY_POOL'
+  intentFrequency: IntentFrequency
+  defaultSpeed: 4 | 8 | 16
+  autoAdvance: boolean
+  allowSkipOwnMatch: boolean
+  recordsClickOnly: boolean
+  enforceCreditCap: boolean
+  followOnThreshold: number | null // 200 standard, 150 aggressive, null off
+  autoDeclareTest: boolean
+}
+
 export interface GameConfig {
   mode: GameMode
   format: GameFormat
@@ -172,6 +186,7 @@ export interface GameConfig {
   roomCode?: string
   randomModifier?: RandomModifier | null
   targetScore?: number
+  settings?: Partial<RoomGameSettings>
 }
 
 export interface TeamSetup {
