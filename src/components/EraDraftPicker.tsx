@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
-import { Check, Plus, ShieldCheck, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check, Download, Plus, ShieldCheck, Shuffle, X } from 'lucide-react'
 import { ERA_SQUADS } from '../data/eraSquads'
 import { PLAYERS } from '../data/players'
 import type { GameFormat, Player, PlayerRole, ScoreBasis } from '../data/types'
 import { getPositionRangeForFormat } from '../engine/positions'
 import { getCreditsUsed, TEAM_CREDIT_BUDGET } from '../engine/draftEngine'
+import { downloadPlayingXIPdf } from '../utils/exportPlayingXIPdf'
 
 interface EraDraftPickerProps {
   format: GameFormat
@@ -21,6 +22,9 @@ interface EraDraftPickerProps {
   onProceed?: () => void
   proceedLabel?: string
   initialEraId?: string
+  teamName?: string
+  managerName?: string
+  stadiumName?: string
 }
 
 const COUNTRY_CODE: Record<string, string> = {
@@ -224,13 +228,46 @@ export function EraDraftPicker({
   onProceed,
   proceedLabel = 'Arrange & Play →',
   initialEraId,
+  teamName = 'My Playing XI',
+  managerName,
+  stadiumName,
 }: EraDraftPickerProps) {
   const [activeEraId, setActiveEraId] = useState<string>(initialEraId ?? ERA_SQUADS[0].id)
   const [countryFilter, setCountryFilter] = useState<string>('ALL')
   const [roleFilter, setRoleFilter] = useState<'ALL' | PlayerRole>('ALL')
+  const [autoSwitchMsg, setAutoSwitchMsg] = useState<string | null>(null)
+  const prevPickedLenRef = useRef<number>(pickedXI.length)
+  const topRef = useRef<HTMLDivElement | null>(null)
 
   const overseasCount = pickedXI.filter((p) => p.isOverseas).length
   const overseasLocked = overseasCap !== null && overseasCount >= overseasCap
+
+  // Automatically switch to a different random Country / Era Squad after EVERY pick!
+  useEffect(() => {
+    const prevLen = prevPickedLenRef.current
+    prevPickedLenRef.current = pickedXI.length
+    if (pickedXI.length <= prevLen || pickedXI.length >= squadSize) return
+
+    const curEra = ERA_SQUADS.find((e) => e.id === activeEraId) ?? ERA_SQUADS[0]
+    let candidates = ERA_SQUADS.filter((e) => {
+      if (overseasLocked) return e.country === 'India' && e.id !== curEra.id
+      return e.country !== curEra.country
+    })
+    if (candidates.length === 0) {
+      candidates = ERA_SQUADS.filter((e) => e.id !== curEra.id)
+    }
+    if (candidates.length > 0) {
+      const next = candidates[Math.floor(Math.random() * candidates.length)]
+      setCountryFilter('ALL')
+      setActiveEraId(next.id)
+      setAutoSwitchMsg(
+        overseasLocked
+          ? `Overseas cap full -> switched to ${next.label} (India only)`
+          : `Auto-switched -> ${next.label} (${next.country})`,
+      )
+      topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [pickedXI.length, squadSize, activeEraId, overseasLocked])
   const pickedIds = useMemo(() => new Set(pickedXI.map((p) => p.id)), [pickedXI])
   const creditsUsed = getCreditsUsed(pickedXI)
   const creditsLeft = Math.round((TEAM_CREDIT_BUDGET - creditsUsed) * 10) / 10
@@ -265,9 +302,24 @@ export function EraDraftPicker({
   const visibleSections = roleFilter === 'ALL' ? ROLE_SECTIONS : ROLE_SECTIONS.filter((s) => s.role === roleFilter)
 
   return (
-    <div className="space-y-5">
+    <div ref={topRef} className="space-y-5 scroll-mt-20">
       {/* Top Header: Country · Year + Vault Counter (NO Swap Button!) */}
       <div className="war-panel chamfer p-4 sm:p-5 space-y-4">
+        {autoSwitchMsg && (
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-turf-soft border border-gold/50 px-3.5 py-2 text-xs font-display font-bold text-gold">
+            <span className="inline-flex items-center gap-1.5">
+              <Shuffle className="h-3.5 w-3.5" /> {autoSwitchMsg}
+            </span>
+            <button
+              type="button"
+              onClick={() => setAutoSwitchMsg(null)}
+              className="text-text-muted hover:text-gold"
+              aria-label="Dismiss message"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-gold bg-war font-display text-sm font-extrabold text-gold shadow-sm">
@@ -361,6 +413,23 @@ export function EraDraftPicker({
           </div>
 
           <div className="flex flex-wrap gap-2">
+            {pickedXI.length >= 11 && (
+              <button
+                type="button"
+                onClick={() =>
+                  downloadPlayingXIPdf({
+                    teamName,
+                    managerName,
+                    format,
+                    stadiumName,
+                    squad: pickedXI,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg border border-gold bg-war px-3 py-1.5 font-display text-[11px] font-bold uppercase text-gold hover:bg-turf-soft"
+              >
+                <Download className="h-3.5 w-3.5" /> Download PDF
+              </button>
+            )}
             {onAutoFill && pickedXI.length < squadSize && (
               <button
                 type="button"
