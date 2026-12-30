@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Download, Plus, ShieldCheck, Shuffle, X } from 'lucide-react'
 import { ERA_SQUADS } from '../data/eraSquads'
 import { PLAYERS } from '../data/players'
-import type { GameFormat, Player, PlayerRole, ScoreBasis } from '../data/types'
+import type { EraSquad, GameFormat, Player, PlayerRole, ScoreBasis } from '../data/types'
 import { getPositionRangeForFormat } from '../engine/positions'
 import { getCreditsUsed, TEAM_CREDIT_BUDGET } from '../engine/draftEngine'
 import { downloadPlayingXIPdf } from '../utils/exportPlayingXIPdf'
@@ -27,17 +27,17 @@ interface EraDraftPickerProps {
   stadiumName?: string
 }
 
-const COUNTRY_CODE: Record<string, string> = {
-  India: 'IN',
-  Australia: 'AU',
-  'Sri Lanka': 'SL',
-  England: 'EN',
-  'South Africa': 'SA',
-  'West Indies': 'WI',
-  'New Zealand': 'NZ',
-  Pakistan: 'PK',
-  Bangladesh: 'BD',
-  Afghanistan: 'AF',
+const COUNTRY_BADGE: Record<string, { code: string; color: string }> = {
+  India: { code: 'IND', color: '#C82560' },
+  Australia: { code: 'AUS', color: '#D49A2A' },
+  England: { code: 'ENG', color: '#9E3228' },
+  'South Africa': { code: 'RSA', color: '#4E7A38' },
+  'West Indies': { code: 'WI', color: '#7D2036' },
+  'New Zealand': { code: 'NZ', color: '#1E1916' },
+  'Sri Lanka': { code: 'SL', color: '#A65B2B' },
+  Afghanistan: { code: 'AFG', color: '#B04A6E' },
+  Pakistan: { code: 'PAK', color: '#3F6A34' },
+  Bangladesh: { code: 'BAN', color: '#2F6F4E' },
 }
 
 const ROLE_SECTIONS: Array<{ role: PlayerRole; title: string; badge: string }> = [
@@ -46,6 +46,127 @@ const ROLE_SECTIONS: Array<{ role: PlayerRole; title: string; badge: string }> =
   { role: 'AR', title: 'All-rounders', badge: 'AR' },
   { role: 'BOWL', title: 'Bowlers', badge: 'BOWL' },
 ]
+
+function pickNextEra(currentEra: EraSquad | null, overseasLocked: boolean): EraSquad {
+  let pool = ERA_SQUADS.filter((e) => {
+    if (overseasLocked) return e.country === 'India' && e.id !== currentEra?.id
+    if (!currentEra) return true
+    return e.country !== currentEra.country
+  })
+  if (pool.length === 0) pool = ERA_SQUADS.filter((e) => e.id !== currentEra?.id)
+  if (pool.length === 0) pool = ERA_SQUADS
+  return pool[Math.floor(Math.random() * pool.length)]
+}
+
+function EraSquadReel({
+  targetEra,
+  spinNonce,
+  isSpinning,
+  overseasLocked,
+  onLanded,
+}: {
+  targetEra: EraSquad
+  spinNonce: number
+  isSpinning: boolean
+  overseasLocked: boolean
+  onLanded: () => void
+}) {
+  const [displayIdx, setDisplayIdx] = useState(0)
+
+  useEffect(() => {
+    if (!isSpinning) {
+      const idx = ERA_SQUADS.findIndex((e) => e.id === targetEra.id)
+      if (idx >= 0) setDisplayIdx(idx)
+      return
+    }
+
+    let tick = 0
+    const totalTicks = 15
+    let cancelled = false
+    let timer = 0
+
+    const step = () => {
+      if (cancelled) return
+      tick += 1
+      if (tick >= totalTicks) {
+        const idx = ERA_SQUADS.findIndex((e) => e.id === targetEra.id)
+        if (idx >= 0) setDisplayIdx(idx)
+        onLanded()
+        return
+      }
+      setDisplayIdx((prev) => (prev + 1 + Math.floor(Math.random() * 2)) % ERA_SQUADS.length)
+      const delay = 40 + Math.pow(tick, 1.8) * 5.8
+      timer = window.setTimeout(step, delay)
+    }
+
+    timer = window.setTimeout(step, 30)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spinNonce, isSpinning, targetEra.id])
+
+  const windowItems = [-2, -1, 0, 1, 2].map((offset) => {
+    const idx = (displayIdx + offset + ERA_SQUADS.length * 4) % ERA_SQUADS.length
+    return { era: ERA_SQUADS[idx], isCenter: offset === 0 }
+  })
+
+  return (
+    <div className="war-panel chamfer p-4 sm:p-5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-display text-xs font-bold uppercase tracking-widest text-gold flex items-center gap-1.5">
+          <Shuffle className={`h-4 w-4 ${isSpinning ? 'animate-spin' : ''}`} />
+          {isSpinning
+            ? overseasLocked
+              ? 'Overseas Cap Full · Scrolling India Squads…'
+              : 'Scrolling Random Era Squad…'
+            : `Landed Squad: ${targetEra.label} (${targetEra.country})`}
+        </p>
+        <span className="text-[11px] font-display uppercase tracking-wider text-text-muted">
+          Auto Random Pick
+        </span>
+      </div>
+
+      {/* Animated Scrolling Era Squad Strip (No static button layers!) */}
+      <div className="relative overflow-hidden bg-war border border-war-border py-3 px-2 chamfer-sm">
+        <div className="grid grid-cols-5 gap-2 items-center transition-all duration-100">
+          {windowItems.map((item, i) => {
+            const b = COUNTRY_BADGE[item.era.country] ?? { code: item.era.country.slice(0, 3).toUpperCase(), color: '#C82560' }
+            return (
+              <div
+                key={`${item.era.id}-${i}`}
+                className={`text-center py-2.5 px-1.5 sm:px-2 transition-all chamfer-sm border ${
+                  item.isCenter
+                    ? isSpinning
+                      ? 'bg-gold/15 border-gold scale-105 text-text-primary shadow-md'
+                      : 'bg-turf-soft border-gold scale-105 text-text-primary shadow-md'
+                    : 'bg-war-card/50 border-war-border/40 text-text-muted opacity-45 scale-95'
+                }`}
+              >
+                <span
+                  className="inline-block px-1.5 py-0.5 text-[9px] font-display font-bold text-white rounded-sm mb-1"
+                  style={{ backgroundColor: item.isCenter ? b.color : '#6B615A' }}
+                >
+                  {b.code}
+                </span>
+                <p className="font-display text-[11px] sm:text-xs font-extrabold uppercase truncate">
+                  {item.era.label}
+                </p>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      {!isSpinning && (
+        <p className="text-center text-xs text-text-muted">
+          <strong className="text-text-primary">{targetEra.country} · {targetEra.year}</strong> — {targetEra.summary}
+        </p>
+      )}
+    </div>
+  )
+}
 
 function RoleVerticalList({
   id,
@@ -90,7 +211,6 @@ function RoleVerticalList({
         <span className="text-[11px] text-text-muted">Scroll down · Click player for full record</span>
       </div>
 
-      {/* Vertical Scroll-Down Grid — Every Player Clearly Visible */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {players.map((p) => {
           const rec = p.records[format]
@@ -129,7 +249,6 @@ function RoleVerticalList({
                   <span className="font-display font-bold text-gold ml-2">{p.credits.toFixed(1)} Cr</span>
                 </p>
 
-                {/* Real Format Numbers Summary (Zero Fake Ratings!) */}
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                   <span className="rounded-md bg-war-elevated px-1.5 py-0.5 font-bold text-text-primary tabular-nums">
                     {rec.matches}m
@@ -211,8 +330,11 @@ function RoleVerticalList({
 }
 
 /**
- * Era-Squad Player Picker — Vertical Scroll-Down layout for every player.
- * Strictly NO Swap button and NO fake ratings — shows real format stats & click-for-records popup.
+ * Era-Squad Random Scrolling Draft Picker:
+ * - Animated scrolling reel randomly picks an Era Squad on start AND after every pick!
+ * - Zero static stacked country/era button layers!
+ * - Zero Swap button, zero fake ratings, vertical scroll-down player cards!
+ * - Click any player card for full 4-format Records Popup.
  */
 export function EraDraftPicker({
   format,
@@ -232,170 +354,119 @@ export function EraDraftPicker({
   managerName,
   stadiumName,
 }: EraDraftPickerProps) {
-  const [activeEraId, setActiveEraId] = useState<string>(initialEraId ?? ERA_SQUADS[0].id)
-  const [countryFilter, setCountryFilter] = useState<string>('ALL')
+  const [targetEra, setTargetEra] = useState<EraSquad>(() => {
+    const preset = initialEraId ? ERA_SQUADS.find((e) => e.id === initialEraId) : undefined
+    return preset ?? pickNextEra(null, false)
+  })
+  const [spinNonce, setSpinNonce] = useState(1)
+  const [isSpinning, setIsSpinning] = useState(true)
   const [roleFilter, setRoleFilter] = useState<'ALL' | PlayerRole>('ALL')
-  const [autoSwitchMsg, setAutoSwitchMsg] = useState<string | null>(null)
   const prevPickedLenRef = useRef<number>(pickedXI.length)
   const topRef = useRef<HTMLDivElement | null>(null)
 
   const overseasCount = pickedXI.filter((p) => p.isOverseas).length
   const overseasLocked = overseasCap !== null && overseasCount >= overseasCap
 
-  // Automatically switch to a different random Country / Era Squad after EVERY pick!
+  // After EVERY pick, automatically trigger the Era Squad scrolling reel to a new random country!
   useEffect(() => {
     const prevLen = prevPickedLenRef.current
     prevPickedLenRef.current = pickedXI.length
     if (pickedXI.length <= prevLen || pickedXI.length >= squadSize) return
 
-    const curEra = ERA_SQUADS.find((e) => e.id === activeEraId) ?? ERA_SQUADS[0]
-    let candidates = ERA_SQUADS.filter((e) => {
-      if (overseasLocked) return e.country === 'India' && e.id !== curEra.id
-      return e.country !== curEra.country
-    })
-    if (candidates.length === 0) {
-      candidates = ERA_SQUADS.filter((e) => e.id !== curEra.id)
-    }
-    if (candidates.length > 0) {
-      const next = candidates[Math.floor(Math.random() * candidates.length)]
-      setCountryFilter('ALL')
-      setActiveEraId(next.id)
-      setAutoSwitchMsg(
-        overseasLocked
-          ? `Overseas cap full -> switched to ${next.label} (India only)`
-          : `Auto-switched -> ${next.label} (${next.country})`,
-      )
-      topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }, [pickedXI.length, squadSize, activeEraId, overseasLocked])
+    const next = pickNextEra(targetEra, overseasLocked)
+    setTargetEra(next)
+    setRoleFilter('ALL')
+    setSpinNonce((n) => n + 1)
+    setIsSpinning(true)
+    topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [pickedXI.length, squadSize, targetEra, overseasLocked])
+
   const pickedIds = useMemo(() => new Set(pickedXI.map((p) => p.id)), [pickedXI])
   const creditsUsed = getCreditsUsed(pickedXI)
   const creditsLeft = Math.round((TEAM_CREDIT_BUDGET - creditsUsed) * 10) / 10
 
-  const countries = useMemo(
-    () => ['ALL', ...Array.from(new Set(ERA_SQUADS.map((e) => e.country)))],
-    [],
-  )
-
-  const visibleEras = useMemo(
-    () =>
-      ERA_SQUADS.filter((e) => {
-        if (overseasLocked && e.country !== 'India') return false
-        if (countryFilter !== 'ALL' && e.country !== countryFilter) return false
-        return true
-      }),
-    [countryFilter, overseasLocked],
-  )
-
-  const activeEra = useMemo(() => {
-    const found = visibleEras.find((e) => e.id === activeEraId)
-    return found ?? visibleEras[0] ?? ERA_SQUADS[0]
-  }, [visibleEras, activeEraId])
-
   const eraPlayers = useMemo(() => {
     const map = new Map(PLAYERS.map((p) => [p.id, p]))
-    return activeEra.playerIds
+    return targetEra.playerIds
       .map((id) => map.get(id))
       .filter((p): p is Player => Boolean(p) && !(excludedIds?.has(p!.id) ?? false))
-  }, [activeEra, excludedIds])
+  }, [targetEra, excludedIds])
 
   const visibleSections = roleFilter === 'ALL' ? ROLE_SECTIONS : ROLE_SECTIONS.filter((s) => s.role === roleFilter)
 
   return (
     <div ref={topRef} className="space-y-5 scroll-mt-20">
-      {/* Top Header: Country · Year + Vault Counter (NO Swap Button!) */}
-      <div className="war-panel chamfer p-4 sm:p-5 space-y-4">
-        {autoSwitchMsg && (
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-turf-soft border border-gold/50 px-3.5 py-2 text-xs font-display font-bold text-gold">
-            <span className="inline-flex items-center gap-1.5">
-              <Shuffle className="h-3.5 w-3.5" /> {autoSwitchMsg}
+      {/* Compact Vault & Status Bar */}
+      <div className="war-panel chamfer p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-gold px-4 py-2 font-display text-xs font-extrabold uppercase tracking-wide text-white shadow-sm tabular-nums">
+            <ShieldCheck className="h-4 w-4" />
+            Vault {pickedXI.length}/{squadSize}
+          </span>
+          {enforceCreditCap && (
+            <span className={`rounded-full border px-3 py-1.5 font-display text-xs font-bold tabular-nums ${creditsLeft < 10 ? 'border-gold bg-turf-soft text-gold' : 'border-war-border bg-war text-text-primary'}`}>
+              {creditsLeft.toFixed(1)} Cr left
             </span>
+          )}
+          {overseasCap !== null && (
+            <span className="rounded-full border border-war-border bg-war px-3 py-1.5 font-display text-xs font-bold text-text-primary tabular-nums">
+              OS {overseasCount}/{overseasCap}{overseasLocked ? ' · IND Only' : ''}
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {pickedXI.length >= 11 && (
             <button
               type="button"
-              onClick={() => setAutoSwitchMsg(null)}
-              className="text-text-muted hover:text-gold"
-              aria-label="Dismiss message"
+              onClick={() =>
+                downloadPlayingXIPdf({
+                  teamName,
+                  managerName,
+                  format,
+                  stadiumName,
+                  squad: pickedXI,
+                })
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg border border-gold bg-war px-3 py-1.5 font-display text-[11px] font-bold uppercase text-gold hover:bg-turf-soft"
             >
-              <X className="h-3.5 w-3.5" />
+              <Download className="h-3.5 w-3.5" /> Download PDF
             </button>
-          </div>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-gold bg-war font-display text-sm font-extrabold text-gold shadow-sm">
-              {COUNTRY_CODE[activeEra.country] ?? activeEra.country.slice(0, 2).toUpperCase()}
-            </span>
-            <div>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-text-primary leading-none">
-                {activeEra.country} <span className="text-gold">· {activeEra.year}</span>
-              </h2>
-              <p className="text-xs text-text-muted mt-1">{activeEra.summary}</p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-gold px-4 py-2 font-display text-xs font-extrabold uppercase tracking-wide text-white shadow-sm tabular-nums">
-              <ShieldCheck className="h-4 w-4" />
-              Vault {pickedXI.length}/{squadSize}
-            </span>
-            {enforceCreditCap && (
-              <span className={`rounded-full border px-3 py-1.5 font-display text-xs font-bold tabular-nums ${creditsLeft < 10 ? 'border-gold bg-turf-soft text-gold' : 'border-war-border bg-war text-text-primary'}`}>
-                {creditsLeft.toFixed(1)} Cr left
-              </span>
-            )}
-            {overseasCap !== null && (
-              <span className="rounded-full border border-war-border bg-war px-3 py-1.5 font-display text-xs font-bold text-text-primary tabular-nums">
-                OS {overseasCount}/{overseasCap}{overseasLocked ? ' · IND Only' : ''}
-              </span>
-            )}
-          </div>
+          )}
+          {onAutoFill && pickedXI.length < squadSize && (
+            <button
+              type="button"
+              onClick={onAutoFill}
+              className="rounded-lg border border-war-border bg-war-elevated px-3 py-1.5 font-display text-[11px] font-bold uppercase text-text-primary hover:border-gold"
+            >
+              Auto-fill Remaining
+            </button>
+          )}
+          {onProceed && pickedXI.length >= 11 && (
+            <button
+              type="button"
+              onClick={onProceed}
+              className="rounded-lg bg-gold px-4 py-1.5 font-display text-[11px] font-bold uppercase text-white hover:bg-gold-bright shadow-sm"
+            >
+              {proceedLabel}
+            </button>
+          )}
         </div>
+      </div>
 
-        {/* Direct Era Selection Strip (NO Swap button, zero paywall!) */}
-        <div className="space-y-2.5 pt-3 border-t border-war-border/70">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {countries.map((c) => {
-              if (overseasLocked && c !== 'India' && c !== 'ALL') return null
-              const active = countryFilter === c
-              return (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setCountryFilter(c)}
-                  className={`rounded-full px-3 py-1 font-display text-[11px] font-bold uppercase tracking-wide border transition-colors ${
-                    active ? 'bg-text-primary text-war border-text-primary' : 'bg-war text-text-muted border-war-border hover:border-gold hover:text-text-primary'
-                  }`}
-                >
-                  {c === 'ALL' ? 'All Countries' : c}
-                </button>
-              )
-            })}
-          </div>
+      {/* Animated Scrolling Era Squad Reel (Replaces static layer buttons!) */}
+      <EraSquadReel
+        targetEra={targetEra}
+        spinNonce={spinNonce}
+        isSpinning={isSpinning}
+        overseasLocked={overseasLocked}
+        onLanded={() => setIsSpinning(false)}
+      />
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {visibleEras.map((es) => {
-              const active = activeEra.id === es.id
-              return (
-                <button
-                  key={es.id}
-                  type="button"
-                  onClick={() => setActiveEraId(es.id)}
-                  className={`rounded-xl px-3 py-1.5 font-display text-xs font-bold uppercase border transition-all ${
-                    active
-                      ? 'bg-gold text-white border-gold shadow-sm scale-[1.02]'
-                      : 'bg-war text-text-primary border-war-border hover:border-gold'
-                  }`}
-                >
-                  {es.label} <span className={`ml-1 text-[10px] ${active ? 'text-white/85' : 'text-text-muted'}`}>({es.playerIds.length})</span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Role filter + Quick actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-war-border/60">
-          <div className="flex flex-wrap items-center gap-1.5">
+      {/* Landed Era Squad Players — Vertical Scroll-Down Grid */}
+      {!isSpinning && (
+        <div className="war-panel chamfer p-4 sm:p-5 space-y-5">
+          <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-war-border/60">
             {(['ALL', 'BAT', 'WK', 'AR', 'BOWL'] as const).map((r) => (
               <button
                 key={r}
@@ -412,67 +483,26 @@ export function EraDraftPicker({
             ))}
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {pickedXI.length >= 11 && (
-              <button
-                type="button"
-                onClick={() =>
-                  downloadPlayingXIPdf({
-                    teamName,
-                    managerName,
-                    format,
-                    stadiumName,
-                    squad: pickedXI,
-                  })
-                }
-                className="inline-flex items-center gap-1.5 rounded-lg border border-gold bg-war px-3 py-1.5 font-display text-[11px] font-bold uppercase text-gold hover:bg-turf-soft"
-              >
-                <Download className="h-3.5 w-3.5" /> Download PDF
-              </button>
-            )}
-            {onAutoFill && pickedXI.length < squadSize && (
-              <button
-                type="button"
-                onClick={onAutoFill}
-                className="rounded-lg border border-war-border bg-war-elevated px-3 py-1.5 font-display text-[11px] font-bold uppercase text-text-primary hover:border-gold"
-              >
-                Auto-fill Remaining
-              </button>
-            )}
-            {onProceed && pickedXI.length >= 11 && (
-              <button
-                type="button"
-                onClick={onProceed}
-                className="rounded-lg bg-gold px-4 py-1.5 font-display text-[11px] font-bold uppercase text-white hover:bg-gold-bright shadow-sm"
-              >
-                {proceedLabel}
-              </button>
-            )}
-          </div>
+          {visibleSections.map((sec) => (
+            <RoleVerticalList
+              key={sec.role}
+              id={`era-role-${sec.role}`}
+              title={sec.title}
+              badge={sec.badge}
+              players={eraPlayers.filter((p) => p.role === sec.role)}
+              format={format}
+              pickedIds={pickedIds}
+              creditsUsed={creditsUsed}
+              enforceCreditCap={enforceCreditCap}
+              overseasCount={overseasCount}
+              overseasCap={overseasCap}
+              squadFull={pickedXI.length >= squadSize}
+              onPick={onPickPlayer}
+              onOpenRecords={onOpenRecords}
+            />
+          ))}
         </div>
-      </div>
-
-      {/* Vertical Scroll-Down Player Lists (No sideways carousel!) */}
-      <div className="war-panel chamfer p-4 sm:p-5 space-y-6">
-        {visibleSections.map((sec) => (
-          <RoleVerticalList
-            key={sec.role}
-            id={`era-role-${sec.role}`}
-            title={sec.title}
-            badge={sec.badge}
-            players={eraPlayers.filter((p) => p.role === sec.role)}
-            format={format}
-            pickedIds={pickedIds}
-            creditsUsed={creditsUsed}
-            enforceCreditCap={enforceCreditCap}
-            overseasCount={overseasCount}
-            overseasCap={overseasCap}
-            squadFull={pickedXI.length >= squadSize}
-            onPick={onPickPlayer}
-            onOpenRecords={onOpenRecords}
-          />
-        ))}
-      </div>
+      )}
 
       {/* Compact Vault Strip */}
       {pickedXI.length > 0 && (

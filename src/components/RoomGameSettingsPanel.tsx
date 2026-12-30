@@ -45,31 +45,8 @@ export function RoomGameSettingsPanel({
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
-        {/* Draft Style */}
-        <div className="space-y-1.5">
-          <p className="font-display text-[11px] font-bold uppercase text-text-muted">Squad Selection Mode</p>
-          <div className="grid grid-cols-2 gap-1.5">
-            {([
-              { id: 'ERA_SQUAD', label: 'Era Squads' },
-              { id: 'COUNTRY_POOL', label: 'Country Scroll' },
-            ] as const).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                disabled={disabled}
-                onClick={() => upd('draftStyle', opt.id)}
-                className={`py-2 px-2 font-display text-[11px] font-bold uppercase chamfer-sm border disabled:opacity-50 ${
-                  settings.draftStyle === opt.id ? 'bg-gold text-white border-gold' : 'bg-war text-text-primary border-war-border hover:border-gold'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
         {/* Batting Intent & Bowling Plan Frequency */}
-        <div className="space-y-1.5 md:col-span-1 lg:col-span-2">
+        <div className="space-y-1.5 md:col-span-2 lg:col-span-3">
           <p className="font-display text-[11px] font-bold uppercase text-text-muted">
             Batting Intent &amp; Bowling Plan Checkpoints
           </p>
