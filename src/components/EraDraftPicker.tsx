@@ -1,9 +1,9 @@
-import { useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Check, Plus, ShieldCheck, X } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Check, Plus, ShieldCheck, X } from 'lucide-react'
 import { ERA_SQUADS } from '../data/eraSquads'
 import { PLAYERS } from '../data/players'
 import type { GameFormat, Player, PlayerRole, ScoreBasis } from '../data/types'
-import { getActiveTraits, getPositionRangeForFormat } from '../engine/positions'
+import { getPositionRangeForFormat } from '../engine/positions'
 import { getCreditsUsed, TEAM_CREDIT_BUDGET } from '../engine/draftEngine'
 
 interface EraDraftPickerProps {
@@ -20,11 +20,10 @@ interface EraDraftPickerProps {
   onAutoFill?: () => void
   onProceed?: () => void
   proceedLabel?: string
-  /** Optional lock to a specific era squad initially */
   initialEraId?: string
 }
 
-const COUNTRY_EMOJI: Record<string, string> = {
+const COUNTRY_CODE: Record<string, string> = {
   India: 'IN',
   Australia: 'AU',
   'Sri Lanka': 'SL',
@@ -44,12 +43,12 @@ const ROLE_SECTIONS: Array<{ role: PlayerRole; title: string; badge: string }> =
   { role: 'BOWL', title: 'Bowlers', badge: 'BOWL' },
 ]
 
-function RoleCarousel({
+function RoleVerticalList({
+  id,
   title,
   badge,
   players,
   format,
-  scoreBasis,
   pickedIds,
   creditsUsed,
   enforceCreditCap,
@@ -59,11 +58,11 @@ function RoleCarousel({
   onPick,
   onOpenRecords,
 }: {
+  id: string
   title: string
   badge: string
   players: Player[]
   format: GameFormat
-  scoreBasis: ScoreBasis
   pickedIds: Set<string>
   creditsUsed: number
   enforceCreditCap: boolean
@@ -73,48 +72,24 @@ function RoleCarousel({
   onPick: (p: Player) => void
   onOpenRecords: (p: Player) => void
 }) {
-  const scrollerRef = useRef<HTMLDivElement | null>(null)
   if (players.length === 0) return null
 
-  const scrollBy = (dx: number) => {
-    scrollerRef.current?.scrollBy({ left: dx, behavior: 'smooth' })
-  }
-
   return (
-    <section className="space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
+    <section id={id} className="space-y-3 scroll-mt-24">
+      <div className="flex items-center justify-between gap-2 pb-2 border-b border-war-border/70">
         <div className="flex items-center gap-2">
           <h3 className="font-display text-lg font-extrabold text-text-primary">{title}</h3>
           <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-gold px-2 font-display text-xs font-bold text-white tabular-nums">
             {players.length}
           </span>
         </div>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => scrollBy(-300)}
-            aria-label={`Scroll ${title} left`}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-war-border bg-war text-text-primary hover:border-gold transition-colors"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollBy(300)}
-            aria-label={`Scroll ${title} right`}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-war-border bg-war text-text-primary hover:border-gold transition-colors"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
+        <span className="text-[11px] text-text-muted">Scroll down · Click player for full record</span>
       </div>
 
-      <div
-        ref={scrollerRef}
-        className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory [scrollbar-width:thin]"
-      >
+      {/* Vertical Scroll-Down Grid — Every Player Clearly Visible */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {players.map((p) => {
-          const tr = getActiveTraits(p, scoreBasis)
+          const rec = p.records[format]
           const pos = getPositionRangeForFormat(p, format)
           const slots: number[] = []
           for (let s = pos.range[0]; s <= Math.min(pos.range[1], pos.range[0] + 2); s++) {
@@ -124,52 +99,63 @@ function RoleCarousel({
           const overBudget = enforceCreditCap && creditsUsed + p.credits > TEAM_CREDIT_BUDGET
           const overCap = overseasCap !== null && p.isOverseas && overseasCount >= overseasCap
           const disabled = alreadyPicked || squadFull || overBudget || overCap
-          const bowlVal = Math.max(tr.paceBowling, tr.swingBowling, tr.spinBowling)
 
           return (
             <article
               key={p.id}
               onClick={() => onOpenRecords(p)}
-              className={`group relative w-[258px] sm:w-[272px] shrink-0 snap-start rounded-2xl border p-3.5 transition-all cursor-pointer select-none ${
+              className={`group rounded-2xl border p-3.5 transition-all cursor-pointer select-none flex flex-col justify-between gap-2.5 ${
                 alreadyPicked
                   ? 'border-gold bg-turf-soft shadow-sm'
                   : 'border-war-border bg-war hover:border-gold hover:shadow-md'
               }`}
             >
-              {/* Top Row: Name + Role Pill */}
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+              <div className="space-y-1.5">
+                <div className="flex items-start justify-between gap-2">
                   <p className="font-display text-base font-extrabold leading-tight text-text-primary group-hover:text-gold transition-colors">
                     {p.name}
                   </p>
+                  <span className="shrink-0 rounded-full bg-text-primary px-2 py-0.5 font-display text-[10px] font-bold uppercase tracking-wide text-war">
+                    {badge}
+                  </span>
                 </div>
-                <span className="shrink-0 rounded-full bg-text-primary px-2 py-0.5 font-display text-[10px] font-bold uppercase tracking-wide text-war">
-                  {badge}
-                </span>
+
+                <p className="text-[11px] text-text-muted">
+                  {p.hand} · {p.bowlingType === 'NONE' ? 'Does not bowl' : p.bowlingType}
+                  <span className="font-display font-bold text-gold ml-2">{p.credits.toFixed(1)} Cr</span>
+                </p>
+
+                {/* Real Format Numbers Summary (Zero Fake Ratings!) */}
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="rounded-md bg-war-elevated px-1.5 py-0.5 font-bold text-text-primary tabular-nums">
+                    {rec.matches}m
+                  </span>
+                  {p.role === 'BOWL' ? (
+                    <>
+                      <span className="rounded-md bg-war-elevated px-1.5 py-0.5 font-bold text-text-primary tabular-nums">
+                        <strong className="text-gold">{rec.wickets}</strong> wkts
+                      </span>
+                      <span className="rounded-md bg-war-elevated px-1.5 py-0.5 font-bold text-text-primary tabular-nums">
+                        Econ {rec.econ > 0 ? rec.econ : '—'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="rounded-md bg-war-elevated px-1.5 py-0.5 font-bold text-text-primary tabular-nums">
+                        <strong className="text-gold">{rec.runs.toLocaleString()}</strong> runs
+                      </span>
+                      <span className="rounded-md bg-war-elevated px-1.5 py-0.5 font-bold text-text-primary tabular-nums">
+                        Avg {rec.matches ? rec.avg : '—'}
+                      </span>
+                      <span className="rounded-md bg-war-elevated px-1.5 py-0.5 font-bold text-text-primary tabular-nums">
+                        SR {rec.matches ? rec.sr : '—'}
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
 
-              {/* Compact Trait Pills (Matches Reference Card — Click card for Records!) */}
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-                <span className="rounded-md bg-war-elevated px-1.5 py-0.5 font-bold text-text-primary tabular-nums">
-                  vs Pace <strong className="text-gold">{tr.batVsPace}</strong>
-                </span>
-                <span className="rounded-md bg-war-elevated px-1.5 py-0.5 font-bold text-text-primary tabular-nums">
-                  vs Spin <strong className="text-gold">{tr.batVsSpin}</strong>
-                </span>
-                <span className="rounded-md bg-war-elevated px-1.5 py-0.5 font-bold text-text-primary tabular-nums">
-                  Power <strong className="text-gold">{tr.powerHitting}</strong>
-                </span>
-              </div>
-
-              <p className="mt-1.5 text-[11px] italic text-text-muted">
-                {p.bowlingType === 'NONE'
-                  ? 'Does not bowl'
-                  : `${p.bowlingType === 'SPIN' ? 'Spin' : p.bowlingType === 'SWING' ? 'Swing' : 'Fast'} · Skill ${bowlVal}`}
-                <span className="not-italic font-display font-bold text-gold ml-2">{p.credits.toFixed(1)} Cr</span>
-              </p>
-
-              {/* Bottom Row: Circular Slot Badges + Direct Add Button (NO Swap!) */}
-              <div className="mt-3 flex items-center justify-between gap-2 pt-2 border-t border-war-border/60">
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-war-border/60">
                 <div className="flex items-center gap-1">
                   <span className="text-[11px] font-semibold text-text-muted mr-0.5">Slot:</span>
                   {slots.map((s) => (
@@ -221,12 +207,11 @@ function RoleCarousel({
 }
 
 /**
- * Era-Squad Player Picker inspired by compact role-grouped carousels.
- * Strictly NO Swap button — direct era selection & click-card-for-records only.
+ * Era-Squad Player Picker — Vertical Scroll-Down layout for every player.
+ * Strictly NO Swap button and NO fake ratings — shows real format stats & click-for-records popup.
  */
 export function EraDraftPicker({
   format,
-  scoreBasis,
   squadSize,
   overseasCap,
   pickedXI,
@@ -242,6 +227,7 @@ export function EraDraftPicker({
 }: EraDraftPickerProps) {
   const [activeEraId, setActiveEraId] = useState<string>(initialEraId ?? ERA_SQUADS[0].id)
   const [countryFilter, setCountryFilter] = useState<string>('ALL')
+  const [roleFilter, setRoleFilter] = useState<'ALL' | PlayerRole>('ALL')
 
   const overseasCount = pickedXI.filter((p) => p.isOverseas).length
   const overseasLocked = overseasCap !== null && overseasCount >= overseasCap
@@ -276,6 +262,8 @@ export function EraDraftPicker({
       .filter((p): p is Player => Boolean(p) && !(excludedIds?.has(p!.id) ?? false))
   }, [activeEra, excludedIds])
 
+  const visibleSections = roleFilter === 'ALL' ? ROLE_SECTIONS : ROLE_SECTIONS.filter((s) => s.role === roleFilter)
+
   return (
     <div className="space-y-5">
       {/* Top Header: Country · Year + Vault Counter (NO Swap Button!) */}
@@ -283,7 +271,7 @@ export function EraDraftPicker({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-gold bg-war font-display text-sm font-extrabold text-gold shadow-sm">
-              {COUNTRY_EMOJI[activeEra.country] ?? activeEra.country.slice(0, 2).toUpperCase()}
+              {COUNTRY_CODE[activeEra.country] ?? activeEra.country.slice(0, 2).toUpperCase()}
             </span>
             <div>
               <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-text-primary leading-none">
@@ -353,8 +341,25 @@ export function EraDraftPicker({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-text-muted">
-          <span>Click any player card to open full 4-format Records Popup · Pick directly from any Era Squad.</span>
+        {/* Role filter + Quick actions */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-war-border/60">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(['ALL', 'BAT', 'WK', 'AR', 'BOWL'] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setRoleFilter(r)}
+                className={`rounded-full px-3 py-1 font-display text-[11px] font-bold uppercase border ${
+                  roleFilter === r
+                    ? 'bg-gold text-white border-gold'
+                    : 'bg-war text-text-primary border-war-border hover:border-gold'
+                }`}
+              >
+                {r === 'ALL' ? `All (${eraPlayers.length})` : `${r} (${eraPlayers.filter((p) => p.role === r).length})`}
+              </button>
+            ))}
+          </div>
+
           <div className="flex flex-wrap gap-2">
             {onAutoFill && pickedXI.length < squadSize && (
               <button
@@ -378,16 +383,16 @@ export function EraDraftPicker({
         </div>
       </div>
 
-      {/* Role-Grouped Horizontal Carousels */}
+      {/* Vertical Scroll-Down Player Lists (No sideways carousel!) */}
       <div className="war-panel chamfer p-4 sm:p-5 space-y-6">
-        {ROLE_SECTIONS.map((sec) => (
-          <RoleCarousel
+        {visibleSections.map((sec) => (
+          <RoleVerticalList
             key={sec.role}
+            id={`era-role-${sec.role}`}
             title={sec.title}
             badge={sec.badge}
             players={eraPlayers.filter((p) => p.role === sec.role)}
             format={format}
-            scoreBasis={scoreBasis}
             pickedIds={pickedIds}
             creditsUsed={creditsUsed}
             enforceCreditCap={enforceCreditCap}
