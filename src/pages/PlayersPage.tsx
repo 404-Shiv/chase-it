@@ -32,28 +32,28 @@ export function PlayersPage() {
   }, [query, role, country, eraId])
 
   return (
-    <main id="main" className="min-h-screen bg-transparent py-6 sm:py-8 px-4 sm:px-6">
-      <div className="mx-auto max-w-7xl space-y-5">
+    <main id="main" className="min-h-dvh bg-transparent py-3 sm:py-8 px-2.5 sm:px-6">
+      <div className="mx-auto max-w-7xl space-y-3.5 sm:space-y-5">
         {/* Clean Header — No fake ratings, no Top 10 / Top 20 */}
-        <div className="war-panel chamfer p-5 sm:p-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="war-panel chamfer p-3.5 sm:p-6 flex flex-wrap items-end justify-between gap-2.5 sm:gap-4">
           <div>
-            <p className="font-display text-xs font-bold uppercase tracking-widest text-gold flex items-center gap-1.5">
-              <Database className="h-4 w-4" /> Players &amp; Records ({PLAYERS.length})
+            <p className="font-display text-[11px] sm:text-xs font-bold uppercase tracking-widest text-gold flex items-center gap-1.5">
+              <Database className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Players &amp; Records ({PLAYERS.length})
             </p>
-            <h1 className="font-display text-3xl sm:text-4xl font-extrabold uppercase text-text-primary mt-1">
+            <h1 className="font-display text-2xl sm:text-4xl font-extrabold uppercase text-text-primary mt-0.5 sm:mt-1">
               All Players
             </h1>
-            <p className="text-xs text-text-muted mt-1">
-              Scroll down and click any player to view their T20, ODI, Test &amp; IPL records.
+            <p className="text-[11px] sm:text-xs text-text-muted mt-0.5 sm:mt-1">
+              Tap any player to view T20, ODI, Test &amp; IPL records.
             </p>
           </div>
-          <span className="px-3 py-1.5 rounded-full bg-war border border-war-border font-display text-xs font-bold text-text-primary tabular-nums">
-            Showing {filtered.length} players
+          <span className="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full bg-war border border-war-border font-display text-[11px] sm:text-xs font-bold text-text-primary tabular-nums">
+            {filtered.length} players
           </span>
         </div>
 
         {/* Search + Format + Country + Role + Era Squad Filters */}
-        <div className="war-panel chamfer-sm p-4 space-y-3">
+        <div className="war-panel chamfer-sm p-3 sm:p-4 space-y-2.5 sm:space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
             <div className="md:col-span-5 relative">
               <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
@@ -115,11 +115,11 @@ export function PlayersPage() {
             ))}
           </div>
 
-          <div className="flex flex-wrap gap-1.5 pt-2 border-t border-war-border/60">
+          <div className="flex gap-1.5 pt-2 border-t border-war-border/60 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap">
             <button
               type="button"
               onClick={() => setEraId('ALL')}
-              className={`px-2.5 py-1 text-[11px] font-display font-bold uppercase chamfer-sm border ${
+              className={`shrink-0 px-2.5 py-1 text-[10px] sm:text-[11px] font-display font-bold uppercase chamfer-sm border ${
                 eraId === 'ALL' ? 'bg-gold text-white border-gold' : 'bg-war text-text-muted border-war-border hover:border-gold'
               }`}
             >
@@ -134,7 +134,7 @@ export function PlayersPage() {
                   setCountry('ALL')
                   setFormat(es.format)
                 }}
-                className={`px-2.5 py-1 text-[11px] font-display font-bold uppercase chamfer-sm border ${
+                className={`shrink-0 px-2.5 py-1 text-[10px] sm:text-[11px] font-display font-bold uppercase chamfer-sm border ${
                   eraId === es.id ? 'bg-gold text-white border-gold' : 'bg-war text-text-muted border-war-border hover:border-gold'
                 }`}
               >
@@ -144,8 +144,8 @@ export function PlayersPage() {
           </div>
         </div>
 
-        {/* Clean Vertical Scroll-Down List of Players — Click Any Player for Record */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {/* Clean Vertical Scroll-Down Grid — Compact 2 columns on mobile! */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3.5">
           {filtered.map((p) => {
             const r = p.records[format]
             const pos = getPositionRangeForFormat(p, format)
@@ -154,27 +154,27 @@ export function PlayersPage() {
                 key={p.id}
                 type="button"
                 onClick={() => setPopupPlayer(p)}
-                className="text-left war-panel chamfer p-4 hover:border-gold transition-colors space-y-2.5 cursor-pointer"
+                className="text-left war-panel chamfer p-2.5 sm:p-4 hover:border-gold transition-colors space-y-1.5 sm:space-y-2.5 cursor-pointer"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="px-2 py-0.5 bg-war-elevated border border-war-border text-[10px] font-display font-bold uppercase text-text-primary chamfer-sm">
-                    {ROLE_LABELS[p.role]} · {p.country}
+                <div className="flex items-start justify-between gap-1 sm:gap-2">
+                  <span className="px-1.5 sm:px-2 py-0.5 bg-war-elevated border border-war-border text-[9px] sm:text-[10px] font-display font-bold uppercase text-text-primary chamfer-sm truncate">
+                    {ROLE_LABELS[p.role]} · {p.country.slice(0, 3).toUpperCase()}
                   </span>
-                  <span className="text-[10px] font-display font-bold text-gold shrink-0">
-                    Slot {formatPosShort(pos.range)}
+                  <span className="text-[9px] sm:text-[10px] font-display font-bold text-gold shrink-0">
+                    {formatPosShort(pos.range)}
                   </span>
                 </div>
 
                 <div>
-                  <h2 className="font-display text-lg font-bold uppercase text-text-primary leading-tight">
+                  <h2 className="font-display text-sm sm:text-lg font-bold uppercase text-text-primary leading-tight truncate">
                     {p.name}
                   </h2>
-                  <p className="text-[11px] text-text-muted mt-0.5">
-                    {p.hand} · {p.bowlingType === 'NONE' ? 'Does not bowl' : p.bowlingType}
+                  <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">
+                    {p.hand} · {p.bowlingType === 'NONE' ? 'No bowl' : p.bowlingType}
                   </p>
                 </div>
 
-                <div className="grid grid-cols-3 gap-1.5 bg-war p-2 border border-war-border/70 text-center chamfer-sm">
+                <div className="grid grid-cols-3 gap-1 sm:gap-1.5 bg-war p-1.5 sm:p-2 border border-war-border/70 text-center chamfer-sm">
                   <div>
                     <p className="font-display text-xs font-bold tabular-nums">{r.matches}</p>
                     <p className="text-[9px] uppercase text-text-muted">Mat</p>

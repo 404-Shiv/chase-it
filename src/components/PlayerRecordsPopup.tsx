@@ -50,7 +50,7 @@ export function PlayerRecordsPopup({
 
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-6"
+      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-0 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={`${player.name} career records`}
@@ -58,10 +58,10 @@ export function PlayerRecordsPopup({
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={onClose} />
 
-      {/* Instant Popup Panel — ZERO flip animation */}
-      <div className="relative z-10 w-full max-w-4xl max-h-[92vh] overflow-y-auto thin-scroll war-panel chamfer shadow-2xl">
+      {/* Instant Popup Panel — Bottom-sheet on mobile, centered modal on desktop */}
+      <div className="relative z-10 w-full max-w-4xl max-h-[88dvh] sm:max-h-[92vh] overflow-y-auto thin-scroll war-panel rounded-t-2xl sm:rounded-2xl shadow-2xl">
         {/* Top Header */}
-        <div className="sticky top-0 z-20 flex items-start justify-between gap-4 bg-war/95 backdrop-blur-md border-b border-war-border p-5">
+        <div className="sticky top-0 z-20 flex items-start justify-between gap-2.5 sm:gap-4 bg-war/95 backdrop-blur-md border-b border-war-border p-3.5 sm:p-5">
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-1.5">
               <span className="px-2 py-0.5 bg-turf text-war font-display text-[11px] font-bold uppercase tracking-wider chamfer-sm">
@@ -84,7 +84,7 @@ export function PlayerRecordsPopup({
                 </span>
               )}
             </div>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-tight text-text-primary">
+            <h2 className="font-display text-xl sm:text-3xl font-bold uppercase tracking-tight text-text-primary leading-tight">
               {player.name}
             </h2>
             <p className="text-xs text-text-muted mt-0.5">
@@ -102,7 +102,7 @@ export function PlayerRecordsPopup({
           </button>
         </div>
 
-        <div className="p-5 space-y-6">
+        <div className="p-3.5 sm:p-5 space-y-4 sm:space-y-6 safe-pb">
           {/* Best Position Highlight Banner */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="bg-turf-soft/70 border border-turf/40 p-4 chamfer-sm">
@@ -166,7 +166,7 @@ export function PlayerRecordsPopup({
               <h3 className="font-display text-sm font-bold uppercase tracking-wider text-gold">
                 Career Records — T20 · ODI · Test · IPL
               </h3>
-              <div className="flex gap-1.5">
+              <div className="flex gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar">
                 {(['ALL', ...FORMATS] as const).map((tab) => (
                   <button
                     key={tab}

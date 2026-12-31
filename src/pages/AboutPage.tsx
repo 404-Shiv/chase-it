@@ -4,16 +4,16 @@ import { CricketLogo } from '../components/CricketLogo'
 
 export function AboutPage() {
   return (
-    <main id="main" className="min-h-screen bg-transparent py-10 px-4 sm:px-6">
-      <div className="mx-auto max-w-5xl space-y-6">
-        <div className="war-panel chamfer p-6 sm:p-8 text-center space-y-3">
+    <main id="main" className="min-h-dvh bg-transparent py-4 sm:py-10 px-3 sm:px-6">
+      <div className="mx-auto max-w-5xl space-y-4 sm:space-y-6">
+        <div className="war-panel chamfer p-4 sm:p-8 text-center space-y-2.5 sm:space-y-3">
           <div className="flex justify-center">
-            <CricketLogo size={64} className="drop-shadow-lg" />
+            <CricketLogo size={52} className="drop-shadow-lg" />
           </div>
-          <span className="inline-flex items-center gap-2 px-3 py-1 bg-war-elevated border border-gold/50 text-gold font-display text-xs font-bold uppercase tracking-widest chamfer-sm">
-            <Code2 className="h-4 w-4" /> About Chase It
+          <span className="inline-flex items-center gap-2 px-3 py-1 bg-war-elevated border border-gold/50 text-gold font-display text-[11px] sm:text-xs font-bold uppercase tracking-widest chamfer-sm">
+            <Code2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> About Chase It
           </span>
-          <h1 className="font-display text-4xl sm:text-5xl font-bold uppercase text-text-primary">
+          <h1 className="font-display text-3xl sm:text-5xl font-bold uppercase text-text-primary">
             CHASE <span className="text-gold">IT</span>
           </h1>
           <div className="inline-block bg-war border border-gold/50 px-5 py-2.5 chamfer-sm mt-2">

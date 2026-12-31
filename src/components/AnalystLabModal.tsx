@@ -74,31 +74,31 @@ export function AnalystLabModal({
 
   return (
     <div
-      className="fixed inset-0 z-[95] flex items-center justify-center p-3 sm:p-6"
+      className="fixed inset-0 z-[95] flex items-end sm:items-center justify-center p-0 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label="Analyst Lab"
     >
       <div className="absolute inset-0 bg-black/78 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="relative z-10 w-full max-w-4xl max-h-[90vh] overflow-y-auto thin-scroll war-panel chamfer shadow-2xl">
+      <div className="relative z-10 w-full max-w-4xl max-h-[88dvh] sm:max-h-[90vh] overflow-y-auto thin-scroll war-panel rounded-t-2xl sm:rounded-2xl shadow-2xl">
         {/* Sticky Top Bar */}
-        <div className="sticky top-0 z-20 flex items-center justify-between gap-4 bg-war/95 backdrop-blur-md border-b border-war-border p-5">
-          <div>
-            <p className="font-display text-xs font-bold uppercase tracking-widest text-gold flex items-center gap-1.5">
-              <Cpu className="h-4 w-4" /> Analyst Lab · {userTeam.meta.name}
+        <div className="sticky top-0 z-20 flex items-center justify-between gap-2.5 sm:gap-4 bg-war/95 backdrop-blur-md border-b border-war-border p-3.5 sm:p-5">
+          <div className="min-w-0">
+            <p className="font-display text-[10px] sm:text-xs font-bold uppercase tracking-widest text-gold flex items-center gap-1.5">
+              <Cpu className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" /> Analyst Lab · {userTeam.meta.name}
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold uppercase text-text-primary">
-              Roles, Ideal Positions & Changes Needed
+            <h2 className="font-display text-lg sm:text-3xl font-extrabold uppercase text-text-primary leading-tight">
+              Roles, Positions &amp; Changes
             </h2>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="text-center bg-war-elevated border border-gold px-4 py-1.5 chamfer-sm">
-              <p className="font-display text-2xl font-extrabold text-gold leading-none">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="text-center bg-war-elevated border border-gold px-2.5 sm:px-4 py-1 sm:py-1.5 chamfer-sm">
+              <p className="font-display text-xl sm:text-2xl font-extrabold text-gold leading-none">
                 {aiResult?.grade ?? report.grade}
               </p>
-              <p className="text-[9px] uppercase text-text-muted tracking-wider">Grade</p>
+              <p className="text-[8px] sm:text-[9px] uppercase text-text-muted tracking-wider">Grade</p>
             </div>
             <button
               type="button"
@@ -111,7 +111,7 @@ export function AnalystLabModal({
           </div>
         </div>
 
-        <div className="p-5 space-y-6">
+        <div className="p-3.5 sm:p-5 space-y-4 sm:space-y-6 safe-pb">
           {/* Executive Verdict */}
           <div className="bg-war border border-gold/40 p-4 chamfer-sm space-y-2">
             <p className="text-sm text-text-primary leading-relaxed font-medium">
