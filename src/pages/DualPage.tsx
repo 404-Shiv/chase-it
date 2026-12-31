@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
-  Copy, Check, Users, Play, Trophy, Cpu, RotateCcw, ArrowUp, ArrowDown, GripVertical, Link2, Download,
+  Copy, Check, Users, Play, Trophy, Cpu, RotateCcw, ArrowUp, ArrowDown, GripVertical, Link2, Download, Share2, Wifi,
 } from 'lucide-react'
 import {
   ALL_IPL_TEAMS,
@@ -42,6 +42,8 @@ import { Mascot3D } from '../components/Mascot3D'
 import { PlayerRecordsPopup } from '../components/PlayerRecordsPopup'
 import { AnalystLabModal } from '../components/AnalystLabModal'
 import { downloadPlayingXIPdf } from '../utils/exportPlayingXIPdf'
+import { CelebrationBurst } from '../components/CelebrationBurst'
+import { copyTextSafe, createRoomSync, type RoomSyncHandle, type SyncStatus } from '../utils/roomSync'
 
 type DualStage = 'LOBBY' | 'DRAFT_P1' | 'DRAFT_P2' | 'ORDER' | 'SIMULATING' | 'RESULT'
 
@@ -58,6 +60,9 @@ export function DualPage() {
   const [p1Name, setP1Name] = useState(params.get('host') || 'Player 1')
   const [p2Name, setP2Name] = useState(isJoining ? 'Player 2' : '')
   const [partnerConnected, setPartnerConnected] = useState(false)
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('connecting')
+  const [resultBurst, setResultBurst] = useState(0)
+  const syncRef = useRef<RoomSyncHandle | null>(null)
   const [p1TeamId, setP1TeamId] = useState('csk')
   const [p2TeamId, setP2TeamId] = useState('mi')
 
@@ -124,56 +129,109 @@ export function DualPage() {
     [p2Base, p2Name, format],
   )
 
-  // Invite-link partner BroadcastChannel sync (strictly 1 partner allowed!)
+  const dualRef = useRef({ p1Name, p2Name, p1TeamId, p2TeamId, format, scoreBasis, stadiumId, settings })
+  dualRef.current = { p1Name, p2Name, p1TeamId, p2TeamId, format, scoreBasis, stadiumId, settings }
+
+  // Cross-device WebRTC (PeerJS) + BroadcastChannel sync (strictly 1 partner allowed!)
   useEffect(() => {
-    if (typeof BroadcastChannel === 'undefined') return
-    const ch = new BroadcastChannel(`chaseit-dual-${roomCode}`)
-    if (isJoining) {
-      ch.postMessage({ type: 'PARTNER_JOIN', name: p2Name.trim() || 'Partner' })
+    const handle = createRoomSync({
+      namespace: 'dual',
+      roomCode,
+      isHost: !isJoining,
+      onStatus: setSyncStatus,
+      onMessage: (msg) => {
+        const cur = dualRef.current
+        if (msg.type === '__SYNC_READY__') {
+          if (isJoining) {
+            handle.send({ type: 'PARTNER_JOIN', name: cur.p2Name.trim() || 'Partner' })
+          }
+          return
+        }
+        if (msg.type === 'PARTNER_JOIN' && !isJoining) {
+          setPartnerConnected(true)
+          const gName = String(msg.name || 'Partner')
+          setP2Name((existing) => existing || gName)
+          setPassAndPlay(false)
+          handle.send({
+            type: 'HOST_ACK',
+            hostName: cur.p1Name,
+            p1TeamId: cur.p1TeamId,
+            p2TeamId: cur.p2TeamId,
+            format: cur.format,
+            scoreBasis: cur.scoreBasis,
+            stadiumId: cur.stadiumId,
+            settings: cur.settings,
+          })
+        } else if (msg.type === 'HOST_ACK' && isJoining) {
+          setPartnerConnected(true)
+          if (typeof msg.hostName === 'string') setP1Name(msg.hostName || 'Host')
+          if (typeof msg.p1TeamId === 'string') setP1TeamId(msg.p1TeamId)
+          if (typeof msg.p2TeamId === 'string') setP2TeamId(msg.p2TeamId)
+          if (typeof msg.format === 'string') setFormat(msg.format as GameFormat)
+          if (typeof msg.scoreBasis === 'string') setScoreBasis(msg.scoreBasis as ScoreBasis)
+          if (typeof msg.stadiumId === 'string') setStadiumId(msg.stadiumId)
+          if (msg.settings && typeof msg.settings === 'object') setSettings(msg.settings as RoomGameSettings)
+        } else if (msg.type === 'SETTINGS_SYNC' && isJoining) {
+          if (typeof msg.format === 'string') setFormat(msg.format as GameFormat)
+          if (typeof msg.scoreBasis === 'string') setScoreBasis(msg.scoreBasis as ScoreBasis)
+          if (typeof msg.stadiumId === 'string') setStadiumId(msg.stadiumId)
+          if (typeof msg.p1TeamId === 'string') setP1TeamId(msg.p1TeamId)
+          if (typeof msg.p2TeamId === 'string') setP2TeamId(msg.p2TeamId)
+          if (msg.settings && typeof msg.settings === 'object') setSettings(msg.settings as RoomGameSettings)
+        }
+      },
+    })
+    syncRef.current = handle
+    return () => {
+      handle.destroy()
+      syncRef.current = null
     }
-    ch.onmessage = (ev) => {
-      const msg = ev.data
-      if (!msg) return
-      if (msg.type === 'PARTNER_JOIN' && !isJoining) {
-        setPartnerConnected(true)
-        setP2Name((cur) => cur || msg.name || 'Partner')
-        setPassAndPlay(false)
-        ch.postMessage({ type: 'HOST_ACK', hostName: p1Name, format, scoreBasis, stadiumId, settings })
-      } else if (msg.type === 'HOST_ACK' && isJoining) {
-        setPartnerConnected(true)
-        setP1Name(msg.hostName || 'Host')
-        if (msg.format) setFormat(msg.format)
-        if (msg.scoreBasis) setScoreBasis(msg.scoreBasis)
-        if (msg.stadiumId) setStadiumId(msg.stadiumId)
-        if (msg.settings) setSettings(msg.settings)
-      } else if (msg.type === 'SETTINGS_SYNC' && isJoining) {
-        if (msg.format) setFormat(msg.format)
-        if (msg.scoreBasis) setScoreBasis(msg.scoreBasis)
-        if (msg.stadiumId) setStadiumId(msg.stadiumId)
-        if (msg.settings) setSettings(msg.settings)
-      }
-    }
-    return () => ch.close()
-  }, [roomCode, isJoining, p1Name, p2Name, format, scoreBasis, stadiumId, settings])
+  }, [roomCode, isJoining])
 
   // Broadcast updated settings from Host to Partner
   useEffect(() => {
-    if (isJoining || typeof BroadcastChannel === 'undefined') return
-    const ch = new BroadcastChannel(`chaseit-dual-${roomCode}`)
-    ch.postMessage({ type: 'SETTINGS_SYNC', format, scoreBasis, stadiumId, settings })
-    ch.close()
-  }, [isJoining, roomCode, format, scoreBasis, stadiumId, settings])
+    if (isJoining) return
+    syncRef.current?.send({
+      type: 'SETTINGS_SYNC',
+      format,
+      scoreBasis,
+      stadiumId,
+      p1TeamId,
+      p2TeamId,
+      settings,
+    })
+  }, [isJoining, format, scoreBasis, stadiumId, p1TeamId, p2TeamId, settings])
+
+  useEffect(() => {
+    if (stage === 'RESULT') setResultBurst((k) => k + 1)
+  }, [stage])
 
   const inviteUrl = useMemo(() => {
     const base = `${window.location.origin}/dual`
     return `${base}?code=${roomCode}&join=1&format=${format}&basis=${scoreBasis}&host=${encodeURIComponent(p1Name.trim() || 'Player 1')}`
   }, [roomCode, format, scoreBasis, p1Name])
 
-  function copyInviteLink() {
-    navigator.clipboard?.writeText(inviteUrl).catch(() => {})
+  async function copyInviteLink() {
+    await copyTextSafe(inviteUrl)
     setCopied(true)
     setParams({ code: roomCode, format, basis: scoreBasis }, { replace: true })
     window.setTimeout(() => setCopied(false), 1800)
+  }
+
+  async function shareInviteLink() {
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `Chase It 1v1 Dual (${roomCode})`,
+          text: `Challenge me in a ${format} Full Match on Chase It!`,
+          url: inviteUrl,
+        })
+        return
+      } catch {
+        // Fallback to copy
+      }
+    }
+    await copyInviteLink()
   }
 
   const p1Ids = useMemo(() => new Set(p1XI.map((p) => p.id)), [p1XI])
@@ -278,16 +336,26 @@ export function DualPage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-display text-[10px] font-bold uppercase border ${syncStatus === 'connected' ? 'bg-turf-soft border-gold text-gold' : 'bg-war border-war-border text-text-muted'}`}>
+                  <Wifi className="h-3 w-3" /> {syncStatus === 'connected' ? 'Live' : syncStatus === 'connecting' ? 'Connecting…' : 'Local'}
+                </span>
                 <span className="px-3 py-1.5 rounded-full bg-war border border-gold font-display text-xs font-bold uppercase text-gold">
                   Code: {roomCode}
                 </span>
                 <button
                   type="button"
                   onClick={copyInviteLink}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gold text-white font-display text-xs font-bold uppercase hover:bg-gold-bright"
+                  className="ci-cta-glow inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gold text-white font-display text-xs font-bold uppercase hover:bg-gold-bright"
                 >
                   {copied ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
                   {copied ? 'Link Copied!' : 'Copy Partner Link'}
+                </button>
+                <button
+                  type="button"
+                  onClick={shareInviteLink}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-war-elevated border border-gold text-gold font-display text-xs font-bold uppercase"
+                >
+                  <Share2 className="h-3.5 w-3.5" /> Share
                 </button>
               </div>
             </div>
@@ -688,7 +756,8 @@ export function DualPage() {
         {/* === RESULT + 3D MASCOTS + SCORECARD + ANALYST LAB === */}
         {stage === 'RESULT' && matchResult && report && (
           <div className="space-y-6">
-            <div className="war-panel chamfer p-6 text-center space-y-2">
+            <div className="relative war-panel chamfer p-6 text-center space-y-2 overflow-hidden">
+              <CelebrationBurst triggerKey={resultBurst} intensity="big" className="z-10" />
               <span className="inline-flex items-center gap-1.5 rounded-full bg-gold px-4 py-1 font-display text-xs font-bold uppercase text-white">
                 <Trophy className="h-4 w-4" /> Dual Mode Result
               </span>
