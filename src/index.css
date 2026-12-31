@@ -166,8 +166,156 @@ textarea {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
+/* === Pull-to-Play Cricket Motion & Game Juice === */
+@keyframes ci-rise-in {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ci-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ci-stamp-in {
+  0% {
+    opacity: 0;
+    transform: scale(1.7) rotate(-8deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.95) rotate(-2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes ci-shake {
+  0%, 100% { transform: translate(0, 0); }
+  18% { transform: translate(-4px, 2px); }
+  36% { transform: translate(4px, -2px); }
+  54% { transform: translate(-3px, -1px); }
+  72% { transform: translate(3px, 2px); }
+}
+
+@keyframes ci-cta-glow {
+  0%, 100% {
+    box-shadow: 0 8px 24px rgba(200, 37, 96, 0.25), 0 0 0 0 rgba(200, 37, 96, 0.42);
+  }
+  50% {
+    box-shadow: 0 12px 30px rgba(200, 37, 96, 0.36), 0 0 0 8px rgba(200, 37, 96, 0);
+  }
+}
+
+@keyframes ci-float-slow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes ci-countdown-pop {
+  0% { opacity: 0; transform: scale(2.1); }
+  35% { opacity: 1; transform: scale(0.92); }
+  75% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.65); }
+}
+
+@keyframes ci-ball-dash {
+  0% { transform: translateX(-10%) rotate(0deg); }
+  100% { transform: translateX(110%) rotate(720deg); }
+}
+
+@keyframes ci-shine-sweep {
+  0% { background-position: -180% 0; }
+  100% { background-position: 220% 0; }
+}
+
+.ci-rise {
+  animation: ci-rise-in 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ci-rise-delay-1 { animation-delay: 0.08s; }
+.ci-rise-delay-2 { animation-delay: 0.16s; }
+.ci-rise-delay-3 { animation-delay: 0.24s; }
+
+.ci-pop {
+  animation: ci-pop-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ci-stamp {
+  animation: ci-stamp-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ci-shake {
+  animation: ci-shake 0.34s ease-out;
+}
+
+.ci-cta-glow {
+  animation: ci-cta-glow 2.3s ease-in-out infinite;
+}
+
+.ci-float {
+  animation: ci-float-slow 3.4s ease-in-out infinite;
+}
+
+.ci-countdown {
+  animation: ci-countdown-pop 0.86s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ci-reel-blur {
+  filter: blur(0.8px);
+  opacity: 0.88;
+}
+
+.ci-clash-shine {
+  background-image: linear-gradient(
+    110deg,
+    #C82560 0%,
+    #C82560 35%,
+    #FF7FAE 50%,
+    #C82560 65%,
+    #C82560 100%
+  );
+  background-size: 240% 100%;
+  animation: ci-shine-sweep 1.25s linear infinite;
+}
+
+.ci-ball-run {
+  animation: ci-ball-dash 1.1s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .ci-rise,
+  .ci-pop,
+  .ci-stamp,
+  .ci-shake,
+  .ci-cta-glow,
+  .ci-float,
+  .ci-countdown,
+  .ci-reel-blur,
+  .ci-clash-shine,
+  .ci-ball-run {
+    animation: none !important;
+    filter: none !important;
   }
 }
