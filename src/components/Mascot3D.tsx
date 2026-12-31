@@ -13,6 +13,7 @@ interface Mascot3DProps {
   winEmote?: WinEmote
   loseEmote?: LoseEmote
   height?: number
+  mobileHeight?: number
   compact?: boolean
 }
 
@@ -160,6 +161,7 @@ export function Mascot3D({
   winEmote = 'KUTHU_JUMP',
   loseEmote = 'KNEEL_HEAD_HIT',
   height = 280,
+  mobileHeight,
   compact = false,
 }: Mascot3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
@@ -167,6 +169,19 @@ export function Mascot3D({
   const winEmoteRef = useRef<WinEmote>(winEmote)
   const loseEmoteRef = useRef<LoseEmote>(loseEmote)
   const [webglError, setWebglError] = useState(false)
+  const [effHeight, setEffHeight] = useState<number>(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 640) return mobileHeight ?? Math.min(height, 200)
+    return height
+  })
+
+  useEffect(() => {
+    const syncH = () => {
+      setEffHeight(window.innerWidth < 640 ? (mobileHeight ?? Math.min(height, 200)) : height)
+    }
+    syncH()
+    window.addEventListener('resize', syncH)
+    return () => window.removeEventListener('resize', syncH)
+  }, [height, mobileHeight])
 
   useEffect(() => {
     moodRef.current = mood
@@ -187,13 +202,13 @@ export function Mascot3D({
     }
 
     const width = container.clientWidth || 320
-    renderer.setSize(width, height)
+    renderer.setSize(width, effHeight)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     container.innerHTML = ''
     container.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
-    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 50)
+    const camera = new THREE.PerspectiveCamera(34, width / effHeight, 0.1, 50)
     camera.position.set(0, 1.85, 6.25)
     camera.lookAt(0, 1.38, 0)
 
@@ -545,9 +560,9 @@ export function Mascot3D({
     const resizeObs = new ResizeObserver(() => {
       if (!container) return
       const w = container.clientWidth || 320
-      camera.aspect = w / height
+      camera.aspect = w / effHeight
       camera.updateProjectionMatrix()
-      renderer.setSize(w, height)
+      renderer.setSize(w, effHeight)
     })
     resizeObs.observe(container)
 
@@ -721,7 +736,7 @@ export function Mascot3D({
       batTex.dispose()
       renderer.dispose()
     }
-  }, [archetype, primaryColor, secondaryColor, accentColor, height])
+  }, [archetype, primaryColor, secondaryColor, accentColor, effHeight])
 
   const moodLabel =
     mood === 'DANCE'
@@ -753,7 +768,7 @@ export function Mascot3D({
       </div>
 
       {webglError ? (
-        <div className="flex flex-col items-center justify-center text-center p-4" style={{ height }}>
+        <div className="flex flex-col items-center justify-center text-center p-4" style={{ height: effHeight }}>
           <div className="h-16 w-16 rounded-full flex items-center justify-center font-display text-lg font-bold text-war mb-2" style={{ backgroundColor: primaryColor }}>
             {mood === 'DANCE' ? 'WIN' : mood === 'CRY' ? 'SOB' : 'XI'}
           </div>
@@ -762,8 +777,8 @@ export function Mascot3D({
       ) : (
         <div
           ref={containerRef}
-          style={{ height }}
-          className="w-full cursor-grab active:cursor-grabbing relative"
+          style={{ height: effHeight }}
+          className="w-full cursor-grab active:cursor-grabbing relative touch-pan-y"
           aria-label={`3D cartoon cricket mascot ${name} for ${teamName}, currently ${moodLabel}`}
           title="Drag left/right to rotate"
         />
