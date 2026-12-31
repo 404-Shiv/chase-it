@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { FastForward, Pause, Play, ArrowRight, SlidersHorizontal } from 'lucide-react'
 import type { BattingIntent, BowlingPlan, IntentFrequency, MatchBallEvent, MatchSimulationResult } from '../data/types'
 import { FORMAT_META } from '../data/indiaConditions'
+import { MatchArena2D } from './MatchArena2D'
+import { CelebrationBurst } from './CelebrationBurst'
 
 interface LiveScoreboardSimProps {
   match: MatchSimulationResult
@@ -82,6 +84,9 @@ export function LiveScoreboardSim({
   const [liveIntent, setLiveIntent] = useState<BattingIntent>(initialIntent)
   const [liveBowlPlan, setLiveBowlPlan] = useState<BowlingPlan>(initialBowlPlan)
   const [checkpointOpen, setCheckpointOpen] = useState(false)
+  const [burstKey, setBurstKey] = useState(0)
+  const [burstSize, setBurstSize] = useState<'small' | 'big'>('small')
+  const [shakeOn, setShakeOn] = useState(false)
   const triggeredCheckpoints = useRef<Set<string>>(new Set())
   const finished = cursor >= flatBalls.length
 
@@ -91,8 +96,27 @@ export function LiveScoreboardSim({
     setCursor(0)
     setPaused(false)
     setCheckpointOpen(false)
+    setBurstKey(0)
     triggeredCheckpoints.current = new Set()
   }, [match.id])
+
+  // Trigger confetti burst & brief card shake on BIG events (SIX / WICKET / Finish)!
+  useEffect(() => {
+    if (finished && flatBalls.length > 0) {
+      setBurstSize('big')
+      setBurstKey((k) => k + 1)
+      return
+    }
+    const ev = flatBalls[cursor]
+    if (!ev) return
+    if (ev.isSix || ev.isWicket) {
+      setBurstSize(ev.isSix ? 'small' : 'small')
+      setBurstKey((k) => k + 1)
+      setShakeOn(true)
+      const t = window.setTimeout(() => setShakeOn(false), 360)
+      return () => window.clearTimeout(t)
+    }
+  }, [cursor, finished, flatBalls])
 
   useEffect(() => {
     if (paused || checkpointOpen) return
@@ -195,7 +219,8 @@ export function LiveScoreboardSim({
   }
 
   return (
-    <div className="war-panel chamfer p-3 sm:p-6 space-y-3.5 sm:space-y-5 overflow-hidden">
+    <div className={`relative war-panel chamfer p-3 sm:p-6 space-y-3.5 sm:space-y-5 overflow-hidden ${shakeOn ? 'ci-shake' : ''}`}>
+      <CelebrationBurst triggerKey={burstKey} intensity={burstSize} className="z-20" />
       <div className="cricket-rope-bar -mx-3 sm:-mx-6 -mt-3 sm:-mt-6 mb-1 sm:mb-2 rounded-none" />
 
       {/* Top Broadcast Bar */}
@@ -347,6 +372,19 @@ export function LiveScoreboardSim({
         </div>
       )}
 
+      {/* Live 2-D Animated Cricket Ground */}
+      <MatchArena2D
+        event={current}
+        ballTick={safeIdx}
+        speed={speed}
+        paused={paused || checkpointOpen}
+        finished={finished}
+        battingShort={current?.innShort ?? teamBShort}
+        bowlingShort={current?.oppShort ?? teamAShort}
+        marginText={match.marginText}
+        isTest={isTest}
+      />
+
       {/* Main Score & Match Situation */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-5 items-center">
         <div className="md:col-span-5 bg-war border border-war-border p-3 sm:p-4 chamfer-sm text-center">
@@ -373,7 +411,10 @@ export function LiveScoreboardSim({
             <span><span className="text-text-muted mr-1">BAT:</span><strong className="font-display uppercase">{current?.batterName ?? '—'}</strong></span>
             <span><span className="text-text-muted mr-1">BOWL:</span><strong className="font-display uppercase text-gold">{current?.bowlerName ?? '—'}</strong></span>
             {current && (
-              <span className={`px-2 py-0.5 font-display font-bold uppercase text-[10px] chamfer-sm ${current.declared ? 'bg-text-primary text-war' : current.isWicket ? 'bg-text-primary text-war' : current.isSix || current.isBoundary ? 'bg-gold text-white' : 'bg-war-elevated text-text-primary'}`}>
+              <span
+                key={`badge-${safeIdx}`}
+                className={`ci-stamp px-2.5 py-0.5 font-display font-bold uppercase text-[10px] chamfer-sm ${current.declared ? 'bg-text-primary text-war' : current.isWicket ? 'bg-text-primary text-war' : current.isSix || current.isBoundary ? 'bg-gold text-white' : 'bg-war-elevated text-text-primary'}`}
+              >
                 {current.declared ? 'DECLARED!' : current.isWicket ? 'WICKET!' : current.isSix ? 'SIX!' : current.isBoundary ? 'FOUR!' : `${current.runs} RUN`}
               </span>
             )}

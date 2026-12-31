@@ -130,7 +130,7 @@ function EraSquadReel({
 
       {/* Animated Scrolling Era Squad Strip (3 focused items on mobile, 5 on sm+) */}
       <div className="relative overflow-hidden bg-war border border-war-border py-2 sm:py-3 px-1.5 sm:px-2 chamfer-sm">
-        <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 sm:gap-2 items-center transition-all duration-100">
+        <div className={`grid grid-cols-3 sm:grid-cols-5 gap-1.5 sm:gap-2 items-center transition-all duration-100 ${isSpinning ? 'ci-reel-blur' : ''}`}>
           {windowItems.map((item, i) => {
             const b = COUNTRY_BADGE[item.era.country] ?? { code: item.era.country.slice(0, 3).toUpperCase(), color: '#C82560' }
             const outerEdge = i === 0 || i === 4
@@ -141,7 +141,7 @@ function EraSquadReel({
                   item.isCenter
                     ? isSpinning
                       ? 'bg-gold/15 border-gold scale-[1.03] sm:scale-105 text-text-primary shadow-md'
-                      : 'bg-turf-soft border-gold scale-[1.03] sm:scale-105 text-text-primary shadow-md'
+                      : 'ci-pop bg-turf-soft border-gold scale-[1.03] sm:scale-105 text-text-primary shadow-md ring-2 ring-gold/30'
                     : 'bg-war-card/50 border-war-border/40 text-text-muted opacity-50 scale-95'
                 }`}
               >
@@ -229,9 +229,9 @@ function RoleVerticalList({
             <article
               key={p.id}
               onClick={() => onOpenRecords(p)}
-              className={`group rounded-xl sm:rounded-2xl border p-2.5 sm:p-3.5 transition-all cursor-pointer select-none flex flex-col justify-between gap-2 sm:gap-2.5 ${
+              className={`group rounded-xl sm:rounded-2xl border p-2.5 sm:p-3.5 transition-all cursor-pointer select-none flex flex-col justify-between gap-2 sm:gap-2.5 hover:-translate-y-0.5 active:scale-[0.98] ${
                 alreadyPicked
-                  ? 'border-gold bg-turf-soft shadow-sm'
+                  ? 'ci-pop border-gold bg-turf-soft shadow-sm'
                   : 'border-war-border bg-war hover:border-gold hover:shadow-md'
               }`}
             >
@@ -466,7 +466,7 @@ export function EraDraftPicker({
 
       {/* Landed Era Squad Players — Vertical Scroll-Down Grid */}
       {!isSpinning && (
-        <div className="war-panel chamfer p-3 sm:p-5 space-y-4 sm:space-y-5">
+        <div key={targetEra.id} className="ci-rise war-panel chamfer p-3 sm:p-5 space-y-4 sm:space-y-5">
           <div className="flex items-center gap-1.5 pb-2 border-b border-war-border/60 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap">
             {(['ALL', 'BAT', 'WK', 'AR', 'BOWL'] as const).map((r) => (
               <button
