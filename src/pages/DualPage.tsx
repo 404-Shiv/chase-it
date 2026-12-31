@@ -260,17 +260,17 @@ export function DualPage() {
   const p2Mood: MascotMood = !matchResult ? 'IDLE' : isDraw ? 'DRAW' : p1Won ? 'CRY' : 'DANCE'
 
   return (
-    <main id="main" className="min-h-screen bg-transparent py-6 sm:py-8 px-4 sm:px-6">
-      <div className="mx-auto max-w-7xl space-y-6">
+    <main id="main" className="min-h-dvh bg-transparent py-3 sm:py-8 px-2.5 sm:px-6">
+      <div className="mx-auto max-w-7xl space-y-4 sm:space-y-6">
         {/* === LOBBY (STRICTLY 2 PLAYERS · INVITE LINK · FULL MATCH ONLY) === */}
         {stage === 'LOBBY' && (
-          <div className="space-y-5">
-            <div className="war-panel chamfer p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-3.5 sm:space-y-5">
+            <div className="war-panel chamfer p-3.5 sm:p-6 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
               <div>
-                <p className="font-display text-xs font-bold uppercase tracking-widest text-gold flex items-center gap-1.5">
-                  <Users className="h-4 w-4" /> Dual Mode · Strictly 2 Players · Full Match Only
+                <p className="font-display text-[11px] sm:text-xs font-bold uppercase tracking-widest text-gold flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Dual Mode · 2 Players · Full Match
                 </p>
-                <h1 className="font-display text-3xl sm:text-4xl font-extrabold uppercase text-text-primary mt-1">
+                <h1 className="font-display text-2xl sm:text-4xl font-extrabold uppercase text-text-primary mt-0.5 leading-tight">
                   Head-to-Head Invite Room
                 </h1>
                 <p className="text-xs text-text-muted mt-1">
@@ -587,19 +587,19 @@ export function DualPage() {
                         if (dragIdx !== null) swapOrder(orderTab, dragIdx, idx)
                         setDragIdx(null)
                       }}
-                      className="war-panel chamfer-sm px-4 py-2.5 flex items-center justify-between gap-2 cursor-grab"
+                      className="war-panel chamfer-sm px-2.5 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 cursor-grab"
                     >
-                      <div className="flex items-center gap-2.5">
-                        <GripVertical className="h-4 w-4 text-text-muted" />
-                        <span className="font-display text-xs font-bold text-gold w-8">#{idx + 1}</span>
-                        <div>
-                          <p className="font-display text-sm font-bold uppercase text-text-primary">{p.name}</p>
-                          <p className="text-[11px] text-text-muted">{p.country} · {p.role} · Best {formatPosShort(fit.range)}</p>
+                      <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                        <GripVertical className="hidden sm:block h-4 w-4 text-text-muted shrink-0" />
+                        <span className="font-display text-xs font-bold text-gold w-7 sm:w-8 shrink-0">#{idx + 1}</span>
+                        <div className="min-w-0">
+                          <p className="font-display text-xs sm:text-sm font-bold uppercase text-text-primary truncate">{p.name}</p>
+                          <p className="text-[10px] sm:text-[11px] text-text-muted truncate">{p.country} · {p.role} · Best {formatPosShort(fit.range)}</p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <button type="button" onClick={() => swapOrder(orderTab, idx, idx - 1)} disabled={idx === 0} className="p-1.5 bg-war border border-war-border disabled:opacity-30 rounded"><ArrowUp className="h-3.5 w-3.5" /></button>
-                        <button type="button" onClick={() => swapOrder(orderTab, idx, idx + 1)} disabled={idx >= (orderTab === 1 ? p1XI : p2XI).length - 1} className="p-1.5 bg-war border border-war-border disabled:opacity-30 rounded"><ArrowDown className="h-3.5 w-3.5" /></button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onClick={() => swapOrder(orderTab, idx, idx - 1)} disabled={idx === 0} aria-label={`Move ${p.name} up`} className="p-2 bg-war border border-war-border disabled:opacity-30 rounded"><ArrowUp className="h-4 w-4 sm:h-3.5 sm:w-3.5" /></button>
+                        <button type="button" onClick={() => swapOrder(orderTab, idx, idx + 1)} disabled={idx >= (orderTab === 1 ? p1XI : p2XI).length - 1} aria-label={`Move ${p.name} down`} className="p-2 bg-war border border-war-border disabled:opacity-30 rounded"><ArrowDown className="h-4 w-4 sm:h-3.5 sm:w-3.5" /></button>
                       </div>
                     </div>
                   )
@@ -692,7 +692,7 @@ export function DualPage() {
               <span className="inline-flex items-center gap-1.5 rounded-full bg-gold px-4 py-1 font-display text-xs font-bold uppercase text-white">
                 <Trophy className="h-4 w-4" /> Dual Mode Result
               </span>
-              <h1 className="font-display text-3xl sm:text-5xl font-extrabold uppercase text-text-primary">
+              <h1 className="font-display text-2xl sm:text-5xl font-extrabold uppercase text-text-primary leading-tight">
                 {matchResult.marginText}
               </h1>
               <p className="text-xs text-text-muted">PoM: <strong className="text-gold">{matchResult.playerOfMatch}</strong></p>
