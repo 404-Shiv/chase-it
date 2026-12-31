@@ -195,11 +195,11 @@ export function LiveScoreboardSim({
   }
 
   return (
-    <div className="war-panel chamfer p-4 sm:p-6 space-y-5 overflow-hidden">
-      <div className="cricket-rope-bar -mx-4 sm:-mx-6 -mt-4 sm:-mt-6 mb-2 rounded-none" />
+    <div className="war-panel chamfer p-3 sm:p-6 space-y-3.5 sm:space-y-5 overflow-hidden">
+      <div className="cricket-rope-bar -mx-3 sm:-mx-6 -mt-3 sm:-mt-6 mb-1 sm:mb-2 rounded-none" />
 
       {/* Top Broadcast Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-war-border">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 pb-3 sm:pb-4 border-b border-war-border">
         <div>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-widest text-gold">
             <span className={`h-2 w-2 rounded-full ${finished ? 'bg-text-primary' : 'bg-gold animate-pulse'}`} />
@@ -348,16 +348,16 @@ export function LiveScoreboardSim({
       )}
 
       {/* Main Score & Match Situation */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
-        <div className="md:col-span-5 bg-war border border-war-border p-4 chamfer-sm text-center">
-          <p className="font-display text-xs font-bold uppercase tracking-widest text-text-muted">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-5 items-center">
+        <div className="md:col-span-5 bg-war border border-war-border p-3 sm:p-4 chamfer-sm text-center">
+          <p className="font-display text-[11px] sm:text-xs font-bold uppercase tracking-widest text-text-muted">
             {current?.innShort ?? teamBShort}
             {isTest ? ` · ${ORDINAL[curInnIdx] ?? ''} Inn${current?.isFollowOn ? ' (f/o)' : ''}` : ''}
           </p>
-          <p className="font-display text-5xl font-extrabold text-text-primary tabular-nums leading-none mt-2">
+          <p className="font-display text-4xl sm:text-5xl font-extrabold text-text-primary tabular-nums leading-none mt-1.5 sm:mt-2">
             {runsNum}<span className="text-gold">/{wktsText ?? 0}</span>
           </p>
-          <p className="mt-2 font-display text-xs uppercase tracking-wider text-gold tabular-nums">
+          <p className="mt-1.5 sm:mt-2 font-display text-[11px] sm:text-xs uppercase tracking-wider text-gold tabular-nums">
             Overs {current ? `${current.over}.${current.ball}` : '0.0'} · RR {crr}
           </p>
         </div>

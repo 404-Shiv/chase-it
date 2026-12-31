@@ -113,39 +113,40 @@ function EraSquadReel({
   })
 
   return (
-    <div className="war-panel chamfer p-4 sm:p-5 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-display text-xs font-bold uppercase tracking-widest text-gold flex items-center gap-1.5">
-          <Shuffle className={`h-4 w-4 ${isSpinning ? 'animate-spin' : ''}`} />
+    <div className="war-panel chamfer p-3 sm:p-5 space-y-2.5 sm:space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+        <p className="font-display text-[11px] sm:text-xs font-bold uppercase tracking-widest text-gold flex items-center gap-1.5">
+          <Shuffle className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${isSpinning ? 'animate-spin' : ''}`} />
           {isSpinning
             ? overseasLocked
-              ? 'Overseas Cap Full · Scrolling India Squads…'
-              : 'Scrolling Random Era Squad…'
-            : `Landed Squad: ${targetEra.label} (${targetEra.country})`}
+              ? 'OS Full · Scrolling India…'
+              : 'Scrolling Era Squad…'
+            : `${targetEra.label} (${targetEra.country})`}
         </p>
-        <span className="text-[11px] font-display uppercase tracking-wider text-text-muted">
-          Auto Random Pick
+        <span className="text-[10px] sm:text-[11px] font-display uppercase tracking-wider text-text-muted">
+          Auto Random
         </span>
       </div>
 
-      {/* Animated Scrolling Era Squad Strip (No static button layers!) */}
-      <div className="relative overflow-hidden bg-war border border-war-border py-3 px-2 chamfer-sm">
-        <div className="grid grid-cols-5 gap-2 items-center transition-all duration-100">
+      {/* Animated Scrolling Era Squad Strip (3 focused items on mobile, 5 on sm+) */}
+      <div className="relative overflow-hidden bg-war border border-war-border py-2 sm:py-3 px-1.5 sm:px-2 chamfer-sm">
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 sm:gap-2 items-center transition-all duration-100">
           {windowItems.map((item, i) => {
             const b = COUNTRY_BADGE[item.era.country] ?? { code: item.era.country.slice(0, 3).toUpperCase(), color: '#C82560' }
+            const outerEdge = i === 0 || i === 4
             return (
               <div
                 key={`${item.era.id}-${i}`}
-                className={`text-center py-2.5 px-1.5 sm:px-2 transition-all chamfer-sm border ${
+                className={`${outerEdge ? 'hidden sm:block' : ''} text-center py-2 px-1 sm:py-2.5 sm:px-2 transition-all chamfer-sm border ${
                   item.isCenter
                     ? isSpinning
-                      ? 'bg-gold/15 border-gold scale-105 text-text-primary shadow-md'
-                      : 'bg-turf-soft border-gold scale-105 text-text-primary shadow-md'
-                    : 'bg-war-card/50 border-war-border/40 text-text-muted opacity-45 scale-95'
+                      ? 'bg-gold/15 border-gold scale-[1.03] sm:scale-105 text-text-primary shadow-md'
+                      : 'bg-turf-soft border-gold scale-[1.03] sm:scale-105 text-text-primary shadow-md'
+                    : 'bg-war-card/50 border-war-border/40 text-text-muted opacity-50 scale-95'
                 }`}
               >
                 <span
-                  className="inline-block px-1.5 py-0.5 text-[9px] font-display font-bold text-white rounded-sm mb-1"
+                  className="inline-block px-1.5 py-0.5 text-[9px] font-display font-bold text-white rounded-sm mb-0.5 sm:mb-1"
                   style={{ backgroundColor: item.isCenter ? b.color : '#6B615A' }}
                 >
                   {b.code}
@@ -160,7 +161,7 @@ function EraSquadReel({
       </div>
 
       {!isSpinning && (
-        <p className="text-center text-xs text-text-muted">
+        <p className="text-center text-[11px] sm:text-xs text-text-muted leading-snug">
           <strong className="text-text-primary">{targetEra.country} · {targetEra.year}</strong> — {targetEra.summary}
         </p>
       )}
@@ -211,7 +212,7 @@ function RoleVerticalList({
         <span className="text-[11px] text-text-muted">Scroll down · Click player for full record</span>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
         {players.map((p) => {
           const rec = p.records[format]
           const pos = getPositionRangeForFormat(p, format)
@@ -228,24 +229,24 @@ function RoleVerticalList({
             <article
               key={p.id}
               onClick={() => onOpenRecords(p)}
-              className={`group rounded-2xl border p-3.5 transition-all cursor-pointer select-none flex flex-col justify-between gap-2.5 ${
+              className={`group rounded-xl sm:rounded-2xl border p-2.5 sm:p-3.5 transition-all cursor-pointer select-none flex flex-col justify-between gap-2 sm:gap-2.5 ${
                 alreadyPicked
                   ? 'border-gold bg-turf-soft shadow-sm'
                   : 'border-war-border bg-war hover:border-gold hover:shadow-md'
               }`}
             >
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <div className="flex items-start justify-between gap-2">
-                  <p className="font-display text-base font-extrabold leading-tight text-text-primary group-hover:text-gold transition-colors">
+                  <p className="font-display text-sm sm:text-base font-extrabold leading-tight text-text-primary group-hover:text-gold transition-colors">
                     {p.name}
                   </p>
-                  <span className="shrink-0 rounded-full bg-text-primary px-2 py-0.5 font-display text-[10px] font-bold uppercase tracking-wide text-war">
+                  <span className="shrink-0 rounded-full bg-text-primary px-1.5 sm:px-2 py-0.5 font-display text-[9px] sm:text-[10px] font-bold uppercase tracking-wide text-war">
                     {badge}
                   </span>
                 </div>
 
-                <p className="text-[11px] text-text-muted">
-                  {p.hand} · {p.bowlingType === 'NONE' ? 'Does not bowl' : p.bowlingType}
+                <p className="text-[10px] sm:text-[11px] text-text-muted">
+                  {p.hand} · {p.bowlingType === 'NONE' ? 'No bowl' : p.bowlingType}
                   <span className="font-display font-bold text-gold ml-2">{p.credits.toFixed(1)} Cr</span>
                 </p>
 
@@ -396,26 +397,26 @@ export function EraDraftPicker({
 
   return (
     <div ref={topRef} className="space-y-5 scroll-mt-20">
-      {/* Compact Vault & Status Bar */}
-      <div className="war-panel chamfer p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-gold px-4 py-2 font-display text-xs font-extrabold uppercase tracking-wide text-white shadow-sm tabular-nums">
-            <ShieldCheck className="h-4 w-4" />
-            Vault {pickedXI.length}/{squadSize}
+      {/* Compact Vault & Status Bar (Sticky on mobile so progress is always visible!) */}
+      <div className="war-panel chamfer p-3 sm:p-5 flex flex-wrap items-center justify-between gap-2 sm:gap-3 sticky top-[52px] sm:static z-30">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <span className="inline-flex items-center gap-1 rounded-full bg-gold px-2.5 py-1 sm:px-4 sm:py-2 font-display text-[11px] sm:text-xs font-extrabold uppercase tracking-wide text-white shadow-sm tabular-nums">
+            <ShieldCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            {pickedXI.length}/{squadSize}
           </span>
           {enforceCreditCap && (
-            <span className={`rounded-full border px-3 py-1.5 font-display text-xs font-bold tabular-nums ${creditsLeft < 10 ? 'border-gold bg-turf-soft text-gold' : 'border-war-border bg-war text-text-primary'}`}>
-              {creditsLeft.toFixed(1)} Cr left
+            <span className={`rounded-full border px-2 py-1 sm:px-3 sm:py-1.5 font-display text-[11px] sm:text-xs font-bold tabular-nums ${creditsLeft < 10 ? 'border-gold bg-turf-soft text-gold' : 'border-war-border bg-war text-text-primary'}`}>
+              {creditsLeft.toFixed(1)} Cr
             </span>
           )}
           {overseasCap !== null && (
-            <span className="rounded-full border border-war-border bg-war px-3 py-1.5 font-display text-xs font-bold text-text-primary tabular-nums">
-              OS {overseasCount}/{overseasCap}{overseasLocked ? ' · IND Only' : ''}
+            <span className="rounded-full border border-war-border bg-war px-2 py-1 sm:px-3 sm:py-1.5 font-display text-[11px] sm:text-xs font-bold text-text-primary tabular-nums">
+              OS {overseasCount}/{overseasCap}{overseasLocked ? ' · IND' : ''}
             </span>
           )}
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5 sm:gap-2">
           {pickedXI.length >= 11 && (
             <button
               type="button"
@@ -428,25 +429,25 @@ export function EraDraftPicker({
                   squad: pickedXI,
                 })
               }
-              className="inline-flex items-center gap-1.5 rounded-lg border border-gold bg-war px-3 py-1.5 font-display text-[11px] font-bold uppercase text-gold hover:bg-turf-soft"
+              className="inline-flex items-center gap-1 rounded-lg border border-gold bg-war px-2.5 py-1.5 font-display text-[10px] sm:text-[11px] font-bold uppercase text-gold hover:bg-turf-soft"
             >
-              <Download className="h-3.5 w-3.5" /> Download PDF
+              <Download className="h-3 w-3 sm:h-3.5 sm:w-3.5" /> PDF
             </button>
           )}
           {onAutoFill && pickedXI.length < squadSize && (
             <button
               type="button"
               onClick={onAutoFill}
-              className="rounded-lg border border-war-border bg-war-elevated px-3 py-1.5 font-display text-[11px] font-bold uppercase text-text-primary hover:border-gold"
+              className="rounded-lg border border-war-border bg-war-elevated px-2.5 py-1.5 font-display text-[10px] sm:text-[11px] font-bold uppercase text-text-primary hover:border-gold"
             >
-              Auto-fill Remaining
+              Auto-fill
             </button>
           )}
           {onProceed && pickedXI.length >= 11 && (
             <button
               type="button"
               onClick={onProceed}
-              className="rounded-lg bg-gold px-4 py-1.5 font-display text-[11px] font-bold uppercase text-white hover:bg-gold-bright shadow-sm"
+              className="rounded-lg bg-gold px-3 py-1.5 sm:px-4 font-display text-[10px] sm:text-[11px] font-bold uppercase text-white hover:bg-gold-bright shadow-sm"
             >
               {proceedLabel}
             </button>
@@ -465,14 +466,14 @@ export function EraDraftPicker({
 
       {/* Landed Era Squad Players — Vertical Scroll-Down Grid */}
       {!isSpinning && (
-        <div className="war-panel chamfer p-4 sm:p-5 space-y-5">
-          <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-war-border/60">
+        <div className="war-panel chamfer p-3 sm:p-5 space-y-4 sm:space-y-5">
+          <div className="flex items-center gap-1.5 pb-2 border-b border-war-border/60 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap">
             {(['ALL', 'BAT', 'WK', 'AR', 'BOWL'] as const).map((r) => (
               <button
                 key={r}
                 type="button"
                 onClick={() => setRoleFilter(r)}
-                className={`rounded-full px-3 py-1 font-display text-[11px] font-bold uppercase border ${
+                className={`shrink-0 rounded-full px-2.5 sm:px-3 py-1 font-display text-[10px] sm:text-[11px] font-bold uppercase border ${
                   roleFilter === r
                     ? 'bg-gold text-white border-gold'
                     : 'bg-war text-text-primary border-war-border hover:border-gold'
