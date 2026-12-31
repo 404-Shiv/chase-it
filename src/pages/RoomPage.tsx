@@ -467,23 +467,23 @@ export function RoomPage() {
   const inspectedTeamB = inspectedMatch ? tournament?.standings.find((s) => s.teamId === inspectedMatch.teamBId) : undefined
 
   return (
-    <main id="main" className="min-h-screen bg-transparent py-8 px-4 sm:px-6">
-      <div className="mx-auto max-w-7xl space-y-8">
+    <main id="main" className="min-h-dvh bg-transparent py-3 sm:py-8 px-2.5 sm:px-6">
+      <div className="mx-auto max-w-7xl space-y-4 sm:space-y-8">
         {/* === LOBBY === */}
         {stage === 'LOBBY' && (
-          <div className="space-y-6">
+          <div className="space-y-3.5 sm:space-y-6">
             {kickedNotice && (
-              <div className="war-panel chamfer-sm p-4 border-gold bg-turf-soft text-center text-sm font-display font-bold uppercase text-gold">
+              <div className="war-panel chamfer-sm p-3 sm:p-4 border-gold bg-turf-soft text-center text-xs sm:text-sm font-display font-bold uppercase text-gold">
                 You were removed from this room by the Host.
               </div>
             )}
-            <div className="war-panel chamfer p-6 flex flex-wrap items-center justify-between gap-4">
+            <div className="war-panel chamfer p-3.5 sm:p-6 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
               <div>
-                <p className="font-display text-xs font-bold uppercase tracking-widest text-gold flex items-center gap-1.5">
-                  <Users className="h-4 w-4" />
-                  Room Lobby · {joinedHumanSeats.length}/{roomCapacity} Players · {fillWithAi ? 'AI Fill ON' : 'No AI (Humans Only)'}
+                <p className="font-display text-[11px] sm:text-xs font-bold uppercase tracking-widest text-gold flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                  Room Lobby · {joinedHumanSeats.length}/{roomCapacity} · {fillWithAi ? 'AI ON' : 'No AI'}
                 </p>
-                <h1 className="font-display text-3xl sm:text-4xl font-bold uppercase mt-1">
+                <h1 className="font-display text-2xl sm:text-4xl font-bold uppercase mt-0.5 leading-tight">
                   Pick Team, Ready Up &amp; Play
                 </h1>
                 <p className="text-xs text-text-muted mt-1">
@@ -510,7 +510,7 @@ export function RoomPage() {
             </div>
 
             {/* Room Capacity (2–10), No-AI Mode & Personal Ready Control */}
-            <div className="war-panel chamfer p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+            <div className="war-panel chamfer p-3.5 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 items-center">
               <div className="md:col-span-5 space-y-1.5">
                 <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">
                   Room Capacity (Host Editable · 2–10 Players)
@@ -562,7 +562,7 @@ export function RoomPage() {
             </div>
 
             {/* Human name + 16 IPL teams selector */}
-            <div className="war-panel chamfer p-6 space-y-4">
+            <div className="war-panel chamfer p-3.5 sm:p-6 space-y-3 sm:space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
                 <div className="md:col-span-4">
                   <label htmlFor="room-human-name" className="block font-display text-xs font-bold uppercase tracking-widest text-turf-bright mb-1.5">
@@ -627,7 +627,7 @@ export function RoomPage() {
             </div>
 
             {/* Mandatory Pre-Room Settings */}
-            <div className="war-panel chamfer p-6 grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="war-panel chamfer p-3.5 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5">
               <div>
                 <label className="block font-display text-xs font-bold uppercase tracking-widest text-gold mb-2">Score Basis (Locked Pre-Room)</label>
                 <div className="grid grid-cols-2 gap-2">
@@ -826,13 +826,13 @@ export function RoomPage() {
         {/* === ARRANGE / REARRANGE PLAYING XI STAGE === */}
         {stage === 'ARRANGE' && (
           <div className="space-y-6">
-            <div className="war-panel chamfer p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="war-panel chamfer p-3.5 sm:p-5 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">
+                <p className="font-display text-[11px] sm:text-xs font-bold uppercase tracking-widest text-gold">
                   Arrange Playing XI · {roomRoster[0]?.name} ({roomRoster.length} Teams{fillWithAi ? '' : ' · No AI'})
                 </p>
-                <h1 className="font-display text-2xl sm:text-3xl font-extrabold uppercase text-text-primary mt-0.5">
-                  Drag &amp; Drop to Arrange / Rearrange Your Order
+                <h1 className="font-display text-xl sm:text-3xl font-extrabold uppercase text-text-primary mt-0.5 leading-tight">
+                  Arrange / Rearrange Your Order
                 </h1>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -907,12 +907,12 @@ export function RoomPage() {
                         setDragIdx(null)
                         setDragOverIdx(null)
                       }}
-                      className={`war-panel chamfer-sm px-4 py-3 flex items-center justify-between gap-3 cursor-grab active:cursor-grabbing transition-all ${
+                      className={`war-panel chamfer-sm px-2.5 sm:px-4 py-2 sm:py-3 flex items-center justify-between gap-2 sm:gap-3 cursor-grab active:cursor-grabbing transition-all ${
                         isBench ? 'opacity-80 border-dashed border-gold/60' : ''
                       } ${isOver ? 'ring-2 ring-gold bg-turf-soft scale-[1.01]' : ''} ${dragIdx === idx ? 'opacity-45' : ''}`}
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <GripVertical className="h-4 w-4 text-text-muted shrink-0" />
+                      <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                        <GripVertical className="hidden sm:block h-4 w-4 text-text-muted shrink-0" />
                         <span className="px-1.5 h-7 min-w-7 flex items-center justify-center bg-war border border-war-border font-display text-[10px] font-bold text-gold shrink-0">
                           {isBench ? (format === 'IPL' && idx === 11 ? 'IMP' : 'SUB') : `#${idx + 1}`}
                         </span>
@@ -933,8 +933,8 @@ export function RoomPage() {
                         <span className={`px-2 py-0.5 text-[10px] font-display font-bold uppercase chamfer-sm ${fit.level === 'IDEAL' ? 'bg-gold text-white' : fit.level === 'FLEX' ? 'bg-turf-soft text-gold' : 'bg-text-primary text-war'}`}>
                           {fit.level === 'OUT_OF_POS' ? 'Out of Pos' : fit.level}
                         </span>
-                        <button type="button" onClick={() => swapSlots(idx, idx - 1)} disabled={idx === 0} className="p-1.5 bg-war border border-war-border disabled:opacity-30 cursor-pointer chamfer-sm"><ArrowUp className="h-3.5 w-3.5" /></button>
-                        <button type="button" onClick={() => swapSlots(idx, idx + 1)} disabled={idx === pickedXI.length - 1} className="p-1.5 bg-war border border-war-border disabled:opacity-30 cursor-pointer chamfer-sm"><ArrowDown className="h-3.5 w-3.5" /></button>
+                        <button type="button" onClick={() => swapSlots(idx, idx - 1)} disabled={idx === 0} aria-label={`Move ${p.name} up`} className="p-2 bg-war border border-war-border disabled:opacity-30 cursor-pointer chamfer-sm"><ArrowUp className="h-4 w-4 sm:h-3.5 sm:w-3.5" /></button>
+                        <button type="button" onClick={() => swapSlots(idx, idx + 1)} disabled={idx === pickedXI.length - 1} aria-label={`Move ${p.name} down`} className="p-2 bg-war border border-war-border disabled:opacity-30 cursor-pointer chamfer-sm"><ArrowDown className="h-4 w-4 sm:h-3.5 sm:w-3.5" /></button>
                       </div>
                     </div>
                   )
@@ -1086,30 +1086,30 @@ export function RoomPage() {
                   </div>
                 </div>
 
-                {/* Fast 2-Second Animated Match Simulator Card */}
+                {/* Fast 1-Second Animated Match Simulator Card */}
                 {curLeagueMatch && (
-                  <div className="war-panel chamfer p-5 space-y-3 border-2 border-gold/70 shadow-md">
-                    <div className="flex items-center justify-between gap-2 text-xs font-display font-bold uppercase">
+                  <div className="war-panel chamfer p-3.5 sm:p-5 space-y-2.5 sm:space-y-3 border-2 border-gold/70 shadow-md">
+                    <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-display font-bold uppercase">
                       <span className="text-gold">
-                        Match {leagueSimIdx + 1} / {tournament.matches.length} · Round {Math.floor(leagueSimIdx / Math.max(1, Math.floor(tournament.standings.length / 2))) + 1}
+                        Match {leagueSimIdx + 1} / {tournament.matches.length} · Rd {Math.floor(leagueSimIdx / Math.max(1, Math.floor(tournament.standings.length / 2))) + 1}
                       </span>
                       <span className="text-text-muted tabular-nums">{leagueSimPct}%</span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
-                      <div className="bg-war border border-war-border p-3.5 chamfer-sm flex items-center justify-between gap-2">
-                        <span className={`font-display text-base font-extrabold uppercase ${leagueSimLocked && curLeagueMatch.winnerId === curLeagueMatch.teamAId ? 'text-gold' : 'text-text-primary'}`}>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 items-center">
+                      <div className="bg-war border border-war-border p-2.5 sm:p-3.5 chamfer-sm flex items-center justify-between gap-2">
+                        <span className={`font-display text-sm sm:text-base font-extrabold uppercase truncate ${leagueSimLocked && curLeagueMatch.winnerId === curLeagueMatch.teamAId ? 'text-gold' : 'text-text-primary'}`}>
                           {curLeagueMatch.teamAName}
                         </span>
-                        <span className="font-display text-base font-extrabold tabular-nums text-text-primary">
+                        <span className="font-display text-sm sm:text-base font-extrabold tabular-nums text-text-primary shrink-0">
                           {tickScore(curLeagueMatch, curLeagueMatch.teamAId, leagueSimPct)}
                         </span>
                       </div>
-                      <div className="bg-war border border-war-border p-3.5 chamfer-sm flex items-center justify-between gap-2">
-                        <span className={`font-display text-base font-extrabold uppercase ${leagueSimLocked && curLeagueMatch.winnerId === curLeagueMatch.teamBId ? 'text-gold' : 'text-text-primary'}`}>
+                      <div className="bg-war border border-war-border p-2.5 sm:p-3.5 chamfer-sm flex items-center justify-between gap-2">
+                        <span className={`font-display text-sm sm:text-base font-extrabold uppercase truncate ${leagueSimLocked && curLeagueMatch.winnerId === curLeagueMatch.teamBId ? 'text-gold' : 'text-text-primary'}`}>
                           {curLeagueMatch.teamBName}
                         </span>
-                        <span className="font-display text-base font-extrabold tabular-nums text-text-primary">
+                        <span className="font-display text-sm sm:text-base font-extrabold tabular-nums text-text-primary shrink-0">
                           {tickScore(curLeagueMatch, curLeagueMatch.teamBId, leagueSimPct)}
                         </span>
                       </div>
@@ -1330,7 +1330,7 @@ export function RoomPage() {
                 <Trophy className="h-4 w-4" />
                 Final Trophy · 10-Team Round-Robin Complete (14 Matches/Team · 70 Total)
               </span>
-              <h1 className="font-display text-4xl sm:text-6xl font-bold uppercase mt-2">
+              <h1 className="font-display text-3xl sm:text-6xl font-bold uppercase mt-2 leading-tight">
                 {tournament.champion.teamName}
               </h1>
               <p className="text-sm sm:text-base text-turf-bright font-display uppercase tracking-wider">
