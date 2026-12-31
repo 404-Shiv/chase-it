@@ -14,7 +14,7 @@ function AppShell() {
   const isLanding = pathname === '/'
 
   return (
-    <div className={`flex flex-col bg-transparent text-text-primary ${isLanding ? 'h-screen overflow-hidden' : 'min-h-screen pb-16 md:pb-0'}`}>
+    <div className={`flex flex-col bg-transparent text-text-primary ${isLanding ? 'h-dvh overflow-hidden pb-14 md:pb-0' : 'min-h-dvh pb-16 md:pb-0'}`}>
       <Header />
       <div className="flex-1 min-h-0">
         <Routes>

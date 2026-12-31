@@ -104,7 +104,7 @@ export function StatsCorner({
   const highlightSet = useMemo(() => new Set(highlightTeamNames), [highlightTeamNames])
 
   return (
-    <div className="war-panel chamfer p-4 sm:p-5 space-y-4">
+    <div className="war-panel chamfer p-3 sm:p-5 space-y-3 sm:space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-war-border">
         <div>
           <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">

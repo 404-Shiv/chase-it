@@ -137,7 +137,7 @@ function InningsCard({ inn, index, isTest }: { inn: InningsSummary; index: numbe
 export function MatchScorecard({ match, compact = false }: MatchScorecardProps) {
   const isTest = match.format === 'TEST'
   return (
-    <div className={`war-panel chamfer space-y-4 ${compact ? 'p-4' : 'p-5'}`}>
+    <div className={`war-panel chamfer space-y-3 sm:space-y-4 ${compact ? 'p-3 sm:p-4' : 'p-3.5 sm:p-5'}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="font-display text-xs font-bold uppercase tracking-widest text-gold flex flex-wrap items-center gap-2">

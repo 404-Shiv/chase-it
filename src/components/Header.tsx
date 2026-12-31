@@ -15,16 +15,16 @@ export function Header() {
 
   return (
     <>
-      <header className="sticky top-0 z-50 px-3 sm:px-6 pt-3 pb-2 pointer-events-none">
-        <div className="mx-auto max-w-7xl flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-50 px-2.5 sm:px-6 pt-2 sm:pt-3 pb-1.5 sm:pb-2 pointer-events-none">
+        <div className="mx-auto max-w-7xl flex items-center justify-between gap-2 sm:gap-3">
           {/* Left: Pink Ball Logo + Creator Credit Pill */}
           <div className="flex items-center gap-2 pointer-events-auto">
             <Link
               to="/"
-              className="flex items-center gap-2 bg-war-card/95 backdrop-blur-md border border-war-border px-2.5 py-1.5 shadow-sm hover:border-gold transition-colors chamfer-sm"
+              className="flex items-center gap-1.5 sm:gap-2 bg-war-card/95 backdrop-blur-md border border-war-border px-2 sm:px-2.5 py-1 sm:py-1.5 shadow-sm hover:border-gold transition-colors chamfer-sm"
             >
-              <CricketLogo size={26} />
-              <span className="font-display text-base font-extrabold tracking-wide text-text-primary hidden sm:inline">
+              <CricketLogo size={22} />
+              <span className="font-display text-sm sm:text-base font-extrabold tracking-wide text-text-primary">
                 CHASE <span className="text-gold">IT</span>
               </span>
             </Link>
@@ -73,7 +73,7 @@ export function Header() {
           {/* Compact Mobile Header Action */}
           <Link
             to="/about"
-            className="md:hidden pointer-events-auto bg-war-card/95 border border-war-border px-2.5 py-1.5 font-mono text-[10px] font-bold text-text-primary chamfer-sm shadow-sm"
+            className="md:hidden pointer-events-auto bg-war-card/95 border border-war-border px-2 py-1 font-mono text-[10px] font-bold text-text-primary chamfer-sm shadow-sm"
           >
             "vihS"[::-1]
           </Link>
@@ -83,12 +83,12 @@ export function Header() {
       {/* Mobile Bottom Tab Bar — ONLY 3 crisp actions matching desktop */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-war-card/96 backdrop-blur-lg border-t border-war-border safe-pb shadow-[0_-6px_20px_rgba(30,25,22,0.08)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-war-card/96 backdrop-blur-lg border-t border-war-border safe-pb shadow-[0_-4px_16px_rgba(30,25,22,0.08)]"
       >
         <div className="grid grid-cols-3">
           {[
             { to: '/play', label: 'Play', icon: Target, active: isPlay },
-            { to: '/players', label: 'Players Record', icon: Trophy, active: isPlayers },
+            { to: '/players', label: 'Records', icon: Trophy, active: isPlayers },
             { to: '/about', label: 'About', icon: Info, active: isAbout },
           ].map((l) => {
             const Icon = l.icon
@@ -96,12 +96,12 @@ export function Header() {
               <Link
                 key={l.label}
                 to={l.to}
-                className={`relative flex flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-display font-bold uppercase tracking-wider transition-colors ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-display font-bold uppercase tracking-wider transition-colors ${
                   l.active ? 'text-gold' : 'text-text-muted'
                 }`}
               >
                 {l.active && (
-                  <span className="absolute top-0 inset-x-6 h-[3px] rounded-b-full bg-gold" />
+                  <span className="absolute top-0 inset-x-8 h-[2.5px] rounded-b-full bg-gold" />
                 )}
                 <Icon className="h-4 w-4" />
                 <span>{l.label}</span>

@@ -34,20 +34,41 @@
 html,
 body {
   font-family: var(--font-sans);
+  font-size: 14px;
   background-color: var(--color-war);
   color: var(--color-text-primary);
   scroll-behavior: smooth;
   overflow-x: hidden;
   -webkit-tap-highlight-color: transparent;
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'><circle cx='13' cy='13' r='10' fill='%23e84384' stroke='%236b0d35' stroke-width='1.5'/><path d='M6 9 Q13 13 20 17' fill='none' stroke='%23ffffff' stroke-width='1.4' stroke-dasharray='2 1.8'/><path d='M6 12 Q13 16 20 20' fill='none' stroke='%23ffffff' stroke-width='1.1' stroke-dasharray='2 1.8'/></svg>") 13 13, auto;
+  -webkit-text-size-adjust: 100%;
 }
 
-/* Deep charcoal pointer cricket ball for interactive controls */
+@media (min-width: 640px) {
+  html,
+  body {
+    font-size: 15px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html,
+  body {
+    cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'><circle cx='13' cy='13' r='10' fill='%23e84384' stroke='%236b0d35' stroke-width='1.5'/><path d='M6 9 Q13 13 20 17' fill='none' stroke='%23ffffff' stroke-width='1.4' stroke-dasharray='2 1.8'/><path d='M6 12 Q13 16 20 20' fill='none' stroke='%23ffffff' stroke-width='1.1' stroke-dasharray='2 1.8'/></svg>") 13 13, auto;
+  }
+
+  /* Deep charcoal pointer cricket ball for interactive controls */
+  button:not(:disabled),
+  a,
+  select,
+  [draggable="true"] {
+    cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'><circle cx='13' cy='13' r='10' fill='%231e1916' stroke='%23c82560' stroke-width='1.6'/><path d='M6 9 Q13 13 20 17' fill='none' stroke='%23ffffff' stroke-width='1.4' stroke-dasharray='2 1.8'/></svg>") 13 13, pointer;
+  }
+}
+
 button:not(:disabled),
 a,
 select,
 [draggable="true"] {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'><circle cx='13' cy='13' r='10' fill='%231e1916' stroke='%23c82560' stroke-width='1.6'/><path d='M6 9 Q13 13 20 17' fill='none' stroke='%23ffffff' stroke-width='1.4' stroke-dasharray='2 1.8'/></svg>") 13 13, pointer;
   touch-action: manipulation;
 }
 
@@ -120,10 +141,25 @@ textarea {
 @media (max-width: 767px) {
   .war-panel {
     backdrop-filter: blur(6px);
+    box-shadow: 0 6px 18px rgba(30, 25, 22, 0.08);
   }
-  button:not(.p-0\.5):not(.p-1) {
-    min-height: 38px;
+  .chamfer {
+    border-radius: 12px;
   }
+  /* Prevent iOS auto-zoom on inputs */
+  input[type="text"],
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .safe-pb {
