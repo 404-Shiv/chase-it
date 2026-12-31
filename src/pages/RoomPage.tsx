@@ -670,9 +670,17 @@ export function RoomPage() {
   const inspectedTeamA = inspectedMatch ? tournament?.standings.find((s) => s.teamId === inspectedMatch.teamAId) : undefined
   const inspectedTeamB = inspectedMatch ? tournament?.standings.find((s) => s.teamId === inspectedMatch.teamBId) : undefined
 
+  const isCockpitStage = stage === 'PLAYING' || stage === 'DRAFT'
   return (
-    <main id="main" className="min-h-dvh bg-transparent py-3 sm:py-8 px-2.5 sm:px-6">
-      <div className="mx-auto max-w-7xl space-y-4 sm:space-y-8">
+    <main
+      id="main"
+      className={
+        isCockpitStage
+          ? 'min-h-dvh bg-transparent py-1 lg:py-3 px-1.5 sm:px-3 lg:px-4'
+          : 'min-h-dvh bg-transparent py-2 lg:py-6 px-2 sm:px-4 lg:px-6'
+      }
+    >
+      <div className={`mx-auto max-w-7xl ${isCockpitStage ? 'space-y-1.5 lg:space-y-3' : 'space-y-2 lg:space-y-4'}`}>
         {/* Dramatic 3 -> 2 -> 1 -> PLAY! Start Countdown Overlay */}
         {countdown !== null && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-text-primary/55 backdrop-blur-sm pointer-events-none">
@@ -687,45 +695,45 @@ export function RoomPage() {
           </div>
         )}
 
-        {/* === LOBBY === */}
+        {/* === COMPACT HORIZONTAL LOBBY === */}
         {stage === 'LOBBY' && (
-          <div className="space-y-3.5 sm:space-y-6">
+          <div className="space-y-2 lg:space-y-3.5">
             {kickedNotice && (
-              <div className="war-panel chamfer-sm p-3 sm:p-4 border-gold bg-turf-soft text-center text-xs sm:text-sm font-display font-bold uppercase text-gold">
+              <div className="war-panel chamfer-sm p-2.5 border-gold bg-turf-soft text-center text-xs font-display font-bold uppercase text-gold">
                 You were removed from this room by the Host.
               </div>
             )}
             {roomFullNotice && (
-              <div className="war-panel chamfer-sm p-3 sm:p-4 border-gold bg-turf-soft text-center text-xs sm:text-sm font-display font-bold uppercase text-gold">
+              <div className="war-panel chamfer-sm p-2.5 border-gold bg-turf-soft text-center text-xs font-display font-bold uppercase text-gold">
                 This room is currently full ({roomCapacity}/{roomCapacity}). Ask the Host to raise capacity.
               </div>
             )}
-            <div className="ci-rise war-panel chamfer p-3.5 sm:p-6 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
-              <div>
-                <p className="font-display text-[11px] sm:text-xs font-bold uppercase tracking-widest text-gold flex flex-wrap items-center gap-1.5">
-                  <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                  Room Lobby · {joinedHumanSeats.length}/{roomCapacity} · {fillWithAi ? 'AI ON' : 'No AI'}
-                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] sm:text-[10px] border ${syncStatus === 'connected' ? 'bg-turf-soft border-gold text-gold' : 'bg-war border-war-border text-text-muted'}`}>
-                    <Wifi className="h-3 w-3" />
+            <div className="ci-rise war-panel chamfer p-2.5 lg:p-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-display text-[10px] lg:text-xs font-bold uppercase tracking-widest text-gold flex flex-wrap items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5" />
+                  Lobby · {joinedHumanSeats.length}/{roomCapacity} · {fillWithAi ? 'AI ON' : 'No AI'}
+                  <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0 text-[9px] border ${syncStatus === 'connected' ? 'bg-turf-soft border-gold text-gold' : 'bg-war border-war-border text-text-muted'}`}>
+                    <Wifi className="h-2.5 w-2.5" />
                     {syncStatus === 'connected'
                       ? isHost
-                        ? `Live${onlinePeers > 0 ? ` (${onlinePeers} remote)` : ''}`
-                        : 'Connected to Host'
+                        ? `Live${onlinePeers > 0 ? ` (${onlinePeers})` : ''}`
+                        : 'Connected'
                       : syncStatus === 'connecting'
                         ? 'Connecting…'
-                        : 'Same-Device Sync'}
+                        : 'Local Sync'}
                   </span>
                 </p>
-                <h1 className="font-display text-2xl sm:text-4xl font-bold uppercase mt-0.5 leading-tight">
+                <h1 className="font-display text-lg sm:text-xl lg:text-3xl font-bold uppercase leading-tight">
                   Pick Team, Ready Up &amp; Play
                 </h1>
-                <p className="text-xs text-text-muted mt-1">
-                  Code: <strong className="text-gold tracking-[0.2em]">{roomCode}</strong> · {syncedMembers} synced · {unreadyCount === 0 ? 'All players Ready!' : `Waiting for ${unreadyCount} player(s) to click Ready`}
+                <p className="text-[10px] lg:text-xs text-text-muted">
+                  Code: <strong className="text-gold tracking-[0.15em]">{roomCode}</strong> · {syncedMembers} synced · {unreadyCount === 0 ? 'All Ready!' : `${unreadyCount} waiting`}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 {isHost && (
-                  <button type="button" onClick={() => setRoomCode(generateRoomCode())} className="px-3.5 py-2.5 bg-war-elevated border border-war-border text-xs font-display font-bold uppercase cursor-pointer chamfer-sm">
+                  <button type="button" onClick={() => setRoomCode(generateRoomCode())} className="px-2.5 py-1.5 bg-war-elevated border border-war-border text-[10px] lg:text-xs font-display font-bold uppercase cursor-pointer chamfer-sm">
                     New Code
                   </button>
                 )}
@@ -734,54 +742,54 @@ export function RoomPage() {
                     type="button"
                     onClick={handleAddLocalFriend}
                     disabled={teamsConfirmed || joinedHumanSeats.length >= roomCapacity}
-                    className="px-3 py-2.5 bg-text-primary text-war text-xs font-display font-bold uppercase chamfer-sm disabled:opacity-40"
+                    className="px-2.5 py-1.5 bg-text-primary text-war text-[10px] lg:text-xs font-display font-bold uppercase chamfer-sm disabled:opacity-40"
                   >
-                    + Add Player ({joinedHumanSeats.length}/{roomCapacity})
+                    + Player ({joinedHumanSeats.length}/{roomCapacity})
                   </button>
                 )}
-                <button type="button" onClick={copyLink} className="ci-cta-glow inline-flex items-center gap-1.5 px-4 py-2.5 bg-gold text-white text-xs font-display font-bold uppercase chamfer-sm">
+                <button type="button" onClick={copyLink} className="ci-cta-glow inline-flex items-center gap-1 px-2.5 py-1.5 bg-gold text-white text-[10px] lg:text-xs font-display font-bold uppercase chamfer-sm">
                   {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                  {copied ? 'Copied!' : 'Copy Invite Link'}
+                  {copied ? 'Copied!' : 'Copy Link'}
                 </button>
-                <button type="button" onClick={shareLink} className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-war-elevated border border-gold text-gold text-xs font-display font-bold uppercase chamfer-sm">
+                <button type="button" onClick={shareLink} className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-war-elevated border border-gold text-gold text-[10px] lg:text-xs font-display font-bold uppercase chamfer-sm">
                   <Share2 className="h-3.5 w-3.5" /> Share
                 </button>
               </div>
             </div>
 
-            {/* Visible Copyable Invite URL Box (includes join=1 + exact room settings!) */}
-            <div className="war-panel chamfer-sm p-3 sm:p-4 flex flex-wrap items-center gap-2 sm:gap-3">
-              <Link2 className="h-4 w-4 text-gold shrink-0" />
+            {/* Slim Copyable Invite URL Box */}
+            <div className="war-panel chamfer-sm py-1.5 px-2.5 lg:p-3 flex flex-wrap items-center gap-2">
+              <Link2 className="h-3.5 w-3.5 text-gold shrink-0" />
               <input
                 readOnly
                 value={inviteUrl}
                 onFocus={(e) => e.currentTarget.select()}
                 aria-label="Room invite link"
-                className="flex-1 min-w-[180px] bg-war border border-war-border px-3 py-2 text-[11px] sm:text-xs font-mono text-text-primary chamfer-sm"
+                className="flex-1 min-w-[160px] bg-war border border-war-border px-2.5 py-1 text-[10px] lg:text-xs font-mono text-text-primary chamfer-sm"
               />
               <button
                 type="button"
                 onClick={copyLink}
-                className="px-3 py-2 bg-text-primary text-war font-display text-[11px] font-bold uppercase chamfer-sm shrink-0"
+                className="px-2.5 py-1 bg-text-primary text-war font-display text-[10px] font-bold uppercase chamfer-sm shrink-0"
               >
                 {copied ? 'Copied ✓' : 'Copy URL'}
               </button>
             </div>
 
-            {/* Room Capacity (2–10), No-AI Mode & Personal Ready Control */}
-            <div className="war-panel chamfer p-3.5 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 items-center">
-              <div className="md:col-span-5 space-y-1.5">
-                <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">
-                  Room Capacity (Host Editable · 2–10 Players)
+            {/* Compact Capacity (2–10), No-AI Mode & Personal Ready Control */}
+            <div className="war-panel chamfer p-2.5 lg:p-4 grid grid-cols-1 sm:grid-cols-12 gap-2 lg:gap-3 items-center">
+              <div className="sm:col-span-5 space-y-1">
+                <p className="font-display text-[10px] font-bold uppercase tracking-widest text-gold">
+                  Capacity (2–10)
                 </p>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1">
                   {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((cap) => (
                     <button
                       key={cap}
                       type="button"
                       disabled={!isHost || teamsConfirmed}
                       onClick={() => handleCapacityChange(cap)}
-                      className={`h-8 w-8 font-display text-xs font-bold chamfer-sm border disabled:opacity-50 ${
+                      className={`h-7 w-7 font-display text-[11px] font-bold chamfer-sm border disabled:opacity-50 ${
                         roomCapacity === cap ? 'bg-gold text-white border-gold' : 'bg-war text-text-primary border-war-border hover:border-gold'
                       }`}
                     >
@@ -791,41 +799,41 @@ export function RoomPage() {
                 </div>
               </div>
 
-              <div className="md:col-span-4 space-y-1.5">
-                <p className="font-display text-xs font-bold uppercase tracking-widest text-text-muted">Empty Seats</p>
+              <div className="sm:col-span-4 space-y-1">
+                <p className="font-display text-[10px] font-bold uppercase tracking-widest text-text-muted">Empty Seats</p>
                 <button
                   type="button"
                   disabled={!isHost || teamsConfirmed}
                   onClick={handleToggleFillAi}
-                  className={`w-full py-2 px-3 font-display text-xs font-bold uppercase chamfer-sm border disabled:opacity-50 ${
+                  className={`w-full py-1.5 px-2.5 font-display text-[10px] lg:text-xs font-bold uppercase chamfer-sm border disabled:opacity-50 ${
                     !fillWithAi ? 'bg-text-primary text-war border-text-primary' : 'bg-war text-text-primary border-war-border hover:border-gold'
                   }`}
                 >
-                  {fillWithAi ? 'Fill Empty Seats with AI (ON)' : 'No AI — Humans Only (OFF)'}
+                  {fillWithAi ? 'Fill with AI (ON)' : 'No AI — Humans Only'}
                 </button>
               </div>
 
-              <div className="md:col-span-3 space-y-1.5">
-                <p className="font-display text-xs font-bold uppercase tracking-widest text-text-muted">Your Status</p>
+              <div className="sm:col-span-3 space-y-1">
+                <p className="font-display text-[10px] font-bold uppercase tracking-widest text-text-muted">Your Status</p>
                 <button
                   type="button"
                   onClick={() => handleToggleReady()}
-                  className={`w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 font-display text-xs font-bold uppercase chamfer-sm border ${
+                  className={`w-full inline-flex items-center justify-center gap-1 py-1.5 px-2.5 font-display text-[10px] lg:text-xs font-bold uppercase chamfer-sm border ${
                     mySeat?.ready ? 'bg-gold text-white border-gold' : 'bg-war text-text-primary border-gold hover:bg-turf-soft'
                   }`}
                 >
-                  {mySeat?.ready ? <CheckCircle2 className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
+                  {mySeat?.ready ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />}
                   {mySeat?.ready ? 'Ready!' : 'Click Ready'}
                 </button>
               </div>
             </div>
 
-            {/* Human name + 16 IPL teams selector */}
-            <div className="war-panel chamfer p-3.5 sm:p-6 space-y-3 sm:space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-                <div className="md:col-span-4">
-                  <label htmlFor="room-human-name" className="block font-display text-xs font-bold uppercase tracking-widest text-turf-bright mb-1.5">
-                    Your Name (Shown on Leaderboard)
+            {/* Human name + 15 IPL teams selector */}
+            <div className="war-panel chamfer p-2.5 lg:p-4">
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 lg:gap-3 items-center">
+                <div className="sm:col-span-4">
+                  <label htmlFor="room-human-name" className="block font-display text-[10px] font-bold uppercase tracking-widest text-turf-bright mb-1">
+                    Your Name
                   </label>
                   <input
                     id="room-human-name"
@@ -833,16 +841,16 @@ export function RoomPage() {
                     value={humanName}
                     onChange={(e) => setHumanName(e.target.value)}
                     placeholder="Enter your name…"
-                    className="w-full bg-war border border-war-border px-3.5 py-2.5 text-sm chamfer-sm"
+                    className="w-full bg-war border border-war-border px-2.5 py-1.5 text-xs lg:text-sm chamfer-sm"
                   />
                 </div>
-                <div className="md:col-span-8">
+                <div className="sm:col-span-8">
                   {format === 'IPL' ? (
                     <>
-                      <p className="font-display text-xs font-bold uppercase tracking-widest text-gold mb-2">
-                        Pick Your Team Freely (Any of 15 IPL Teams — No FIFO!)
+                      <p className="font-display text-[10px] font-bold uppercase tracking-widest text-gold mb-1">
+                        Pick Team (15 IPL Teams)
                       </p>
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="flex items-center gap-1 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap pb-0.5">
                         {ALL_IPL_TEAMS.map((t) => {
                           const ownerSeat = seats.find((s) => s.teamId === t.id && s.playerName)
                           const isMine = ownerSeat?.clientId === clientId
@@ -854,7 +862,7 @@ export function RoomPage() {
                               type="button"
                               disabled={takenByOther || teamsConfirmed}
                               onClick={() => handleSwitchMyTeam(t.id)}
-                              className={`px-2.5 py-1.5 text-[11px] font-display font-bold uppercase chamfer-sm border transition-all disabled:opacity-35 disabled:cursor-not-allowed ${
+                              className={`shrink-0 px-2 py-1 text-[10px] font-display font-bold uppercase chamfer-sm border transition-all disabled:opacity-35 disabled:cursor-not-allowed ${
                                 isMine ? 'ring-2 ring-turf scale-105 border-turf' : 'border-war-border hover:border-gold'
                               } ${isClassic ? 'text-white border-dashed' : 'text-war'}`}
                               style={{ backgroundColor: t.primaryColor }}
@@ -868,8 +876,8 @@ export function RoomPage() {
                     </>
                   ) : (
                     <>
-                      <label htmlFor="room-custom-team" className="block font-display text-xs font-bold uppercase tracking-widest text-gold mb-1.5">
-                        Your Team Name ({format} — Custom Name Only, No IPL Teams)
+                      <label htmlFor="room-custom-team" className="block font-display text-[10px] font-bold uppercase tracking-widest text-gold mb-1">
+                        Your Team Name ({format})
                       </label>
                       <input
                         id="room-custom-team"
@@ -877,7 +885,7 @@ export function RoomPage() {
                         value={customTeamName}
                         onChange={(e) => setCustomTeamName(e.target.value)}
                         placeholder={humanName.trim() ? `${humanName.trim()} XI` : 'Enter your team name…'}
-                        className="w-full bg-war border border-war-border px-3.5 py-2.5 text-sm chamfer-sm"
+                        className="w-full bg-war border border-war-border px-2.5 py-1.5 text-xs lg:text-sm chamfer-sm"
                       />
                     </>
                   )}
@@ -885,74 +893,74 @@ export function RoomPage() {
               </div>
             </div>
 
-            {/* Mandatory Pre-Room Settings */}
-            <div className="war-panel chamfer p-3.5 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5">
+            {/* Compact Pre-Room Settings */}
+            <div className="war-panel chamfer p-2.5 lg:p-4 grid grid-cols-1 sm:grid-cols-3 gap-2 lg:gap-3.5">
               <div>
-                <label className="block font-display text-xs font-bold uppercase tracking-widest text-gold mb-2">Score Basis (Locked Pre-Room)</label>
-                <div className="grid grid-cols-2 gap-2">
+                <label className="block font-display text-[10px] font-bold uppercase tracking-widest text-gold mb-1">Score Basis</label>
+                <div className="grid grid-cols-2 gap-1">
                   {(['CURRENT_FORM', 'ALL_TIME'] as const).map((b) => (
-                    <button key={b} type="button" onClick={() => setScoreBasis(b)} className={`py-2.5 font-display text-xs font-bold uppercase cursor-pointer chamfer-sm border ${scoreBasis === b ? 'bg-gold text-war border-gold' : 'bg-war text-text-muted border-war-border'}`}>
+                    <button key={b} type="button" onClick={() => setScoreBasis(b)} className={`py-1.5 font-display text-[10px] lg:text-xs font-bold uppercase cursor-pointer chamfer-sm border ${scoreBasis === b ? 'bg-gold text-war border-gold' : 'bg-war text-text-muted border-war-border'}`}>
                       {b === 'CURRENT_FORM' ? 'Current Form' : 'All-Time'}
                     </button>
                   ))}
                 </div>
               </div>
               <div>
-                <label className="block font-display text-xs font-bold uppercase tracking-widest text-turf-bright mb-2">Format</label>
-                <div className="grid grid-cols-4 gap-1.5">
+                <label className="block font-display text-[10px] font-bold uppercase tracking-widest text-turf-bright mb-1">Format</label>
+                <div className="grid grid-cols-4 gap-1">
                   {(['T20', 'ODI', 'TEST', 'IPL'] as const).map((f) => (
-                    <button key={f} type="button" onClick={() => setFormat(f)} className={`py-2.5 font-display text-xs font-bold uppercase cursor-pointer chamfer-sm border ${format === f ? 'bg-turf text-war border-turf' : 'bg-war text-text-muted border-war-border'}`}>
+                    <button key={f} type="button" onClick={() => setFormat(f)} className={`py-1.5 font-display text-[10px] lg:text-xs font-bold uppercase cursor-pointer chamfer-sm border ${format === f ? 'bg-turf text-war border-turf' : 'bg-war text-text-muted border-war-border'}`}>
                       {f}
                     </button>
                   ))}
                 </div>
               </div>
               <div>
-                <label className="block font-display text-xs font-bold uppercase tracking-widest text-cyan mb-2">Difficulty</label>
-                <div className="grid grid-cols-3 gap-1.5">
+                <label className="block font-display text-[10px] font-bold uppercase tracking-widest text-cyan mb-1">Difficulty</label>
+                <div className="grid grid-cols-3 gap-1">
                   {(['EASY', 'MEDIUM', 'HARD'] as const).map((d) => (
-                    <button key={d} type="button" onClick={() => setDifficulty(d)} className={`py-2.5 font-display text-xs font-bold uppercase cursor-pointer chamfer-sm border ${difficulty === d ? 'bg-cyan text-war border-cyan' : 'bg-war text-text-muted border-war-border'}`}>
+                    <button key={d} type="button" onClick={() => setDifficulty(d)} className={`py-1.5 font-display text-[10px] lg:text-xs font-bold uppercase cursor-pointer chamfer-sm border ${difficulty === d ? 'bg-cyan text-war border-cyan' : 'bg-war text-text-muted border-war-border'}`}>
                       {DIFFICULTY_META[d].label}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="md:col-span-2">
-                <label className="block font-display text-[11px] font-bold uppercase text-gold mb-1">Choose Stadium</label>
-                <select value={stadiumId} onChange={(e) => setStadiumId(e.target.value)} className="w-full bg-war border border-war-border px-3 py-2.5 text-sm chamfer-sm">
+              <div className="sm:col-span-2">
+                <label className="block font-display text-[10px] font-bold uppercase text-gold mb-1">Stadium</label>
+                <select value={stadiumId} onChange={(e) => setStadiumId(e.target.value)} className="w-full bg-war border border-war-border px-2.5 py-1.5 text-xs lg:text-sm chamfer-sm">
                   {INDIA_STADIUMS.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.city})</option>)}
                 </select>
               </div>
-              <div className="flex items-end gap-2">
+              <div className="flex items-end gap-1.5">
                 <button
                   type="button"
                   onClick={toggleConfirmTeams}
                   disabled={!isHost || (!allReadyToStart && !teamsConfirmed)}
-                  className={`flex-1 inline-flex items-center justify-center gap-1.5 py-3 font-display text-xs font-bold uppercase chamfer-sm border disabled:opacity-40 disabled:cursor-not-allowed ${
+                  className={`flex-1 inline-flex items-center justify-center gap-1 py-2 font-display text-[10px] lg:text-xs font-bold uppercase chamfer-sm border disabled:opacity-40 disabled:cursor-not-allowed ${
                     teamsConfirmed
                       ? 'bg-war-elevated text-gold border-gold'
                       : 'bg-text-primary text-war border-text-primary'
                   }`}
                 >
-                  {teamsConfirmed ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-                  {teamsConfirmed ? 'Teams Locked' : 'Lock Teams'}
+                  {teamsConfirmed ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+                  {teamsConfirmed ? 'Locked' : 'Lock'}
                 </button>
                 <button
                   type="button"
                   onClick={startRoomDraft}
                   disabled={!isHost || !allReadyToStart}
                   title={!allReadyToStart ? 'Wait until all joined players click Ready (and min 2 teams)' : 'Start room draft'}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-3 bg-gold hover:bg-gold-bright text-white font-display text-xs font-bold uppercase chamfer-sm disabled:opacity-35 disabled:cursor-not-allowed"
+                  className="flex-1 inline-flex items-center justify-center gap-1 py-2 bg-gold hover:bg-gold-bright text-white font-display text-[10px] lg:text-xs font-bold uppercase chamfer-sm disabled:opacity-35 disabled:cursor-not-allowed"
                 >
-                  <Play className="h-4 w-4 fill-current" /> Start Room
+                  <Play className="h-3.5 w-3.5 fill-current" /> Start
                 </button>
               </div>
               {!allReadyToStart && (
-                <p className="md:col-span-3 text-[11px] font-display font-bold uppercase text-gold text-right">
+                <p className="sm:col-span-3 text-[10px] font-display font-bold uppercase text-gold text-right">
                   {expectedTeamsCount < 2
                     ? 'Need at least 2 players (or turn AI Fill ON) to start.'
-                    : `Host cannot start yet — waiting for ${unreadyCount} player(s) to click Ready.`}
+                    : `Waiting for ${unreadyCount} player(s) to click Ready.`}
                 </p>
               )}
             </div>
@@ -965,8 +973,8 @@ export function RoomPage() {
               onChange={setSettings}
             />
 
-            {/* Active Room Seats (Respects Capacity 2–10 · Ready Status · Switch Team · Host Kick!) */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            {/* Compact Seats Grid (2 cols narrow, 5 cols landscape/desktop!) */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 lg:gap-2.5">
               {activeSeats.map((seat, idx) => {
                 const base = ALL_IPL_TEAMS.find((t) => t.id === seat.teamId) ?? ROOM_TEAMS[idx % ROOM_TEAMS.length]
                 const hasHuman = Boolean(seat.playerName)
@@ -985,16 +993,16 @@ export function RoomPage() {
                 return (
                   <div
                     key={`${seat.teamId}-${idx}`}
-                    className={`war-panel chamfer-sm p-3.5 space-y-2 ${
+                    className={`war-panel chamfer-sm p-2 lg:p-3 space-y-1 lg:space-y-1.5 ${
                       seat.ready ? 'border-gold ring-1 ring-gold/40' : seat.isHost ? 'border-text-primary' : hasHuman ? 'border-war-border' : 'opacity-65 border-dashed'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="px-2 py-0.5 text-[10px] font-display font-bold text-white chamfer-sm" style={{ backgroundColor: hasHuman || fillWithAi ? base.primaryColor : '#6B615A' }}>
+                      <span className="px-1.5 py-0 text-[9px] font-display font-bold text-white chamfer-sm leading-4" style={{ backgroundColor: hasHuman || fillWithAi ? base.primaryColor : '#6B615A' }}>
                         {hasHuman || fillWithAi ? base.shortCode : `#${idx + 1}`}
                       </span>
-                      <div className="flex items-center gap-1">
-                        <span className="text-[10px] font-display uppercase text-text-muted truncate max-w-[75px]">
+                      <div className="flex items-center gap-0.5 min-w-0">
+                        <span className="text-[9px] font-display uppercase text-text-muted truncate max-w-[60px]">
                           {seat.isHost ? `${humanName.trim() || 'Host'} ★` : seat.playerName ?? (fillWithAi ? 'AI' : 'Empty')}
                         </span>
                         {isHost && hasHuman && !seat.isHost && (
@@ -1004,25 +1012,25 @@ export function RoomPage() {
                             title={`Kick ${seat.playerName}`}
                             className="p-0.5 text-gold hover:bg-turf-soft rounded cursor-pointer"
                           >
-                            <UserX className="h-3.5 w-3.5" />
+                            <UserX className="h-3 w-3" />
                           </button>
                         )}
                       </div>
                     </div>
 
-                    <p className="font-display text-xs font-bold uppercase text-text-primary truncate">{label}</p>
+                    <p className="font-display text-[10px] lg:text-xs font-bold uppercase text-text-primary truncate leading-tight">{label}</p>
 
                     {hasHuman && (
                       <button
                         type="button"
                         onClick={() => handleToggleReady(idx)}
                         disabled={!isHost && seat.clientId !== clientId}
-                        className={`w-full py-1 px-2 text-[10px] font-display font-bold uppercase chamfer-sm border inline-flex items-center justify-center gap-1 disabled:cursor-default ${
+                        className={`w-full py-0.5 px-1.5 text-[9px] font-display font-bold uppercase chamfer-sm border inline-flex items-center justify-center gap-1 disabled:cursor-default ${
                           seat.ready ? 'bg-gold text-white border-gold' : 'bg-war text-text-muted border-war-border hover:border-gold'
                         }`}
                       >
-                        {seat.ready ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
-                        {seat.ready ? 'Ready' : 'Waiting…'}
+                        {seat.ready ? <CheckCircle2 className="h-2.5 w-2.5" /> : <Clock className="h-2.5 w-2.5" />}
+                        {seat.ready ? 'Ready' : 'Wait'}
                       </button>
                     )}
 
@@ -1031,7 +1039,7 @@ export function RoomPage() {
                         value={seat.teamId}
                         onChange={(e) => handleSeatTeamChange(idx, e.target.value)}
                         aria-label={`Switch team for seat ${idx + 1}`}
-                        className="w-full bg-war border border-war-border px-1.5 py-1 text-[10px] font-display uppercase text-text-primary chamfer-sm"
+                        className="w-full bg-war border border-war-border px-1 py-0.5 text-[9px] font-display uppercase text-text-primary chamfer-sm"
                       >
                         {ALL_IPL_TEAMS.map((opt) => (
                           <option
@@ -1051,15 +1059,15 @@ export function RoomPage() {
           </div>
         )}
 
-        {/* === ROOM DRAFT (ERA SQUAD SCROLLING REEL — ONLY MODE!) === */}
+        {/* === ROOM DRAFT === */}
         {stage === 'DRAFT' && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">
+          <div className="space-y-2 lg:space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <p className="font-display text-[10px] lg:text-xs font-bold uppercase tracking-widest text-gold">
                 Room {roomCode} · {roomRoster[0].managerName} ({roomRoster[0].shortCode}) · {format} · Intent: {settings.intentFrequency.replace('_', ' ')}
               </p>
-              <button type="button" onClick={quickAutoDraftAndSimulate} className="px-3.5 py-1.5 bg-gold text-white font-display text-[11px] font-bold uppercase chamfer-sm">
-                Auto-Finish &amp; Arrange XI →
+              <button type="button" onClick={quickAutoDraftAndSimulate} className="px-2.5 py-1 bg-gold text-white font-display text-[10px] font-bold uppercase chamfer-sm">
+                Auto-Finish &amp; Arrange →
               </button>
             </div>
             <EraDraftPicker
@@ -1082,25 +1090,25 @@ export function RoomPage() {
           </div>
         )}
 
-        {/* === ARRANGE / REARRANGE PLAYING XI STAGE === */}
+        {/* === COMPACT ARRANGE / REARRANGE PLAYING XI STAGE === */}
         {stage === 'ARRANGE' && (
-          <div className="space-y-6">
-            <div className="war-panel chamfer p-3.5 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-2.5 lg:space-y-4">
+            <div className="war-panel chamfer p-2.5 lg:p-4 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="font-display text-[11px] sm:text-xs font-bold uppercase tracking-widest text-gold">
-                  Arrange Playing XI · {roomRoster[0]?.name} ({roomRoster.length} Teams{fillWithAi ? '' : ' · No AI'})
+                <p className="font-display text-[10px] lg:text-xs font-bold uppercase tracking-widest text-gold">
+                  Arrange XI · {roomRoster[0]?.name} ({roomRoster.length} Teams{fillWithAi ? '' : ' · No AI'})
                 </p>
-                <h1 className="font-display text-xl sm:text-3xl font-extrabold uppercase text-text-primary mt-0.5 leading-tight">
+                <h1 className="font-display text-lg sm:text-xl lg:text-2xl font-extrabold uppercase text-text-primary leading-tight">
                   Arrange / Rearrange Your Order
                 </h1>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
                   onClick={() => setPickedXI(autoOrderPlayingXI(pickedXI, format))}
-                  className="px-4 py-2.5 bg-war-elevated border border-war-border hover:border-gold text-xs font-display font-bold uppercase chamfer-sm"
+                  className="px-2.5 py-1.5 lg:px-3.5 lg:py-2 bg-war-elevated border border-war-border hover:border-gold text-[10px] lg:text-xs font-display font-bold uppercase chamfer-sm"
                 >
-                  Auto-slot Best Positions
+                  Auto-slot Best
                 </button>
                 <button
                   type="button"
@@ -1115,32 +1123,32 @@ export function RoomPage() {
                       bowlPlan,
                     })
                   }
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-war border border-gold text-gold hover:bg-turf-soft text-xs font-display font-bold uppercase chamfer-sm"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 lg:px-3.5 lg:py-2 bg-war border border-gold text-gold hover:bg-turf-soft text-[10px] lg:text-xs font-display font-bold uppercase chamfer-sm"
                 >
-                  <Download className="h-4 w-4" /> Download PDF
+                  <Download className="h-3.5 w-3.5" /> PDF
                 </button>
                 <button
                   type="button"
                   onClick={() => simulateAll10RoundRobin(pickedXI)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-gold hover:bg-gold-bright text-white font-display text-xs font-bold uppercase chamfer-sm shadow-lg"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 lg:px-5 lg:py-2 bg-gold hover:bg-gold-bright text-white font-display text-[11px] lg:text-xs font-bold uppercase chamfer-sm shadow-lg"
                 >
-                  <Play className="h-4 w-4 fill-current" /> Start Tournament
+                  <Play className="h-3.5 w-3.5 fill-current" /> Start Tournament
                 </button>
               </div>
             </div>
 
             {getXIWarnings(pickedXI, format).length > 0 && (
-              <div className="bg-turf-soft border border-gold/60 p-4 chamfer-sm space-y-1 text-xs">
+              <div className="bg-turf-soft border border-gold/60 p-2.5 chamfer-sm space-y-0.5 text-[11px]">
                 {getXIWarnings(pickedXI, format).map((w) => (
                   <p key={w}>• {w}</p>
                 ))}
               </div>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div className="lg:col-span-8 space-y-2">
-                <p className="text-[11px] font-display uppercase tracking-wider text-gold">
-                  Drag &amp; Drop or use arrows (#1–11 play · {format === 'IPL' ? '#12 is Impact Player' : '#12–15 are Substitutes'})
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 lg:gap-4 items-start">
+              <div className="sm:col-span-8 space-y-1">
+                <p className="text-[10px] font-display uppercase tracking-wider text-gold">
+                  Drag or arrows (#1–11 play · {format === 'IPL' ? '#12 Impact' : '#12–15 Subs'})
                 </p>
                 {pickedXI.map((p, idx) => {
                   const isBench = idx >= 11
@@ -1166,70 +1174,70 @@ export function RoomPage() {
                         setDragIdx(null)
                         setDragOverIdx(null)
                       }}
-                      className={`war-panel chamfer-sm px-2.5 sm:px-4 py-2 sm:py-3 flex items-center justify-between gap-2 sm:gap-3 cursor-grab active:cursor-grabbing transition-all ${
+                      className={`war-panel chamfer-sm px-2 lg:px-3 py-1.5 lg:py-2 flex items-center justify-between gap-1.5 cursor-grab active:cursor-grabbing transition-all ${
                         isBench ? 'opacity-80 border-dashed border-gold/60' : ''
                       } ${isOver ? 'ring-2 ring-gold bg-turf-soft scale-[1.01]' : ''} ${dragIdx === idx ? 'opacity-45' : ''}`}
                     >
-                      <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
-                        <GripVertical className="hidden sm:block h-4 w-4 text-text-muted shrink-0" />
-                        <span className="px-1.5 h-7 min-w-7 flex items-center justify-center bg-war border border-war-border font-display text-[10px] font-bold text-gold shrink-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <GripVertical className="hidden lg:block h-3.5 w-3.5 text-text-muted shrink-0" />
+                        <span className="px-1 h-6 min-w-6 flex items-center justify-center bg-war border border-war-border font-display text-[10px] font-bold text-gold shrink-0">
                           {isBench ? (format === 'IPL' && idx === 11 ? 'IMP' : 'SUB') : `#${idx + 1}`}
                         </span>
                         <div className="min-w-0">
                           <button
                             type="button"
                             onClick={() => setPopupPlayer(p)}
-                            className="font-display text-sm font-bold uppercase text-text-primary hover:text-gold truncate block cursor-pointer"
+                            className="font-display text-xs lg:text-sm font-bold uppercase text-text-primary hover:text-gold truncate block cursor-pointer leading-tight"
                           >
                             {p.name}
                           </button>
-                          <p className="text-[11px] text-text-muted">
-                            {p.country} · {ROLE_LABELS[p.role]} · Best: {formatPosShort(fit.range)}
+                          <p className="text-[9px] lg:text-[10px] text-text-muted truncate leading-tight">
+                            {p.country} · {ROLE_LABELS[p.role]} · Best {formatPosShort(fit.range)}
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className={`px-2 py-0.5 text-[10px] font-display font-bold uppercase chamfer-sm ${fit.level === 'IDEAL' ? 'bg-gold text-white' : fit.level === 'FLEX' ? 'bg-turf-soft text-gold' : 'bg-text-primary text-war'}`}>
-                          {fit.level === 'OUT_OF_POS' ? 'Out of Pos' : fit.level}
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span className={`px-1.5 py-0.5 text-[9px] font-display font-bold uppercase chamfer-sm ${fit.level === 'IDEAL' ? 'bg-gold text-white' : fit.level === 'FLEX' ? 'bg-turf-soft text-gold' : 'bg-text-primary text-war'}`}>
+                          {fit.level === 'OUT_OF_POS' ? 'Out' : fit.level}
                         </span>
-                        <button type="button" onClick={() => swapSlots(idx, idx - 1)} disabled={idx === 0} aria-label={`Move ${p.name} up`} className="p-2 bg-war border border-war-border disabled:opacity-30 cursor-pointer chamfer-sm"><ArrowUp className="h-4 w-4 sm:h-3.5 sm:w-3.5" /></button>
-                        <button type="button" onClick={() => swapSlots(idx, idx + 1)} disabled={idx === pickedXI.length - 1} aria-label={`Move ${p.name} down`} className="p-2 bg-war border border-war-border disabled:opacity-30 cursor-pointer chamfer-sm"><ArrowDown className="h-4 w-4 sm:h-3.5 sm:w-3.5" /></button>
+                        <button type="button" onClick={() => swapSlots(idx, idx - 1)} disabled={idx === 0} aria-label={`Move ${p.name} up`} className="p-1.5 bg-war border border-war-border disabled:opacity-30 cursor-pointer chamfer-sm"><ArrowUp className="h-3.5 w-3.5" /></button>
+                        <button type="button" onClick={() => swapSlots(idx, idx + 1)} disabled={idx === pickedXI.length - 1} aria-label={`Move ${p.name} down`} className="p-1.5 bg-war border border-war-border disabled:opacity-30 cursor-pointer chamfer-sm"><ArrowDown className="h-3.5 w-3.5" /></button>
                       </div>
                     </div>
                   )
                 })}
               </div>
 
-              <div className="lg:col-span-4 space-y-4">
-                <div className="war-panel chamfer p-5 space-y-4">
+              <div className="sm:col-span-4 space-y-2.5">
+                <div className="war-panel chamfer p-2.5 lg:p-4 space-y-2.5 lg:space-y-3.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-display text-xs uppercase text-text-muted">Position Fit</span>
-                    <span className="font-display text-2xl font-bold text-gold tabular-nums">
+                    <span className="font-display text-[10px] lg:text-xs uppercase text-text-muted">Position Fit</span>
+                    <span className="font-display text-lg lg:text-2xl font-bold text-gold tabular-nums">
                       {computeTeamPositionFitAvg(pickedXI, format)}/100
                     </span>
                   </div>
                   <div>
-                    <p className="font-display text-xs font-bold uppercase text-text-muted mb-2">Batting Intent</p>
-                    <div className="grid grid-cols-3 gap-1.5">
+                    <p className="font-display text-[10px] lg:text-xs font-bold uppercase text-text-muted mb-1">Batting Intent</p>
+                    <div className="grid grid-cols-3 gap-1">
                       {(['DEFEND', 'BALANCED', 'ATTACK'] as const).map((i) => (
-                        <button key={i} type="button" onClick={() => setIntent(i)} className={`py-2 text-[11px] font-display font-bold uppercase cursor-pointer chamfer-sm border ${intent === i ? 'bg-gold text-white border-gold' : 'bg-war text-text-primary border-war-border'}`}>{i}</button>
+                        <button key={i} type="button" onClick={() => setIntent(i)} className={`py-1.5 text-[9px] lg:text-[10px] font-display font-bold uppercase cursor-pointer chamfer-sm border ${intent === i ? 'bg-gold text-white border-gold' : 'bg-war text-text-primary border-war-border'}`}>{i}</button>
                       ))}
                     </div>
                   </div>
                   <div>
-                    <p className="font-display text-xs font-bold uppercase text-text-muted mb-2">Bowling Plan</p>
-                    <div className="grid grid-cols-3 gap-1.5">
+                    <p className="font-display text-[10px] lg:text-xs font-bold uppercase text-text-muted mb-1">Bowling Plan</p>
+                    <div className="grid grid-cols-3 gap-1">
                       {(['CONTAIN', 'BALANCED', 'STRIKE'] as const).map((b) => (
-                        <button key={b} type="button" onClick={() => setBowlPlan(b)} className={`py-2 text-[11px] font-display font-bold uppercase cursor-pointer chamfer-sm border ${bowlPlan === b ? 'bg-text-primary text-war border-text-primary' : 'bg-war text-text-primary border-war-border'}`}>{b}</button>
+                        <button key={b} type="button" onClick={() => setBowlPlan(b)} className={`py-1.5 text-[9px] lg:text-[10px] font-display font-bold uppercase cursor-pointer chamfer-sm border ${bowlPlan === b ? 'bg-text-primary text-war border-text-primary' : 'bg-war text-text-primary border-war-border'}`}>{b}</button>
                       ))}
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setStage('DRAFT')}
-                    className="w-full py-2 bg-war border border-war-border text-xs font-display font-bold uppercase text-text-muted hover:border-gold chamfer-sm"
+                    className="w-full py-1.5 bg-war border border-war-border text-[10px] font-display font-bold uppercase text-text-muted hover:border-gold chamfer-sm"
                   >
-                    ← Back to Edit Squad
+                    ← Edit Squad
                   </button>
                 </div>
               </div>
@@ -1289,7 +1297,6 @@ export function RoomPage() {
               if (idx >= 0) return m.marginText.slice(idx).toUpperCase()
               return m.winnerId === 'DRAW' ? 'MATCH DRAWN' : m.winnerId === 'TIE' ? 'MATCH TIED' : up
             }
-
             const tickScore = (m: RoomTournamentResult['matches'][0], tId: string, pct: number) => {
               const inns = m.innings.filter((inn) => inn.teamId === tId)
               if (inns.length === 0) return '—'
@@ -1304,20 +1311,17 @@ export function RoomPage() {
             }
 
             return (
-              <div className="space-y-6">
-                <div className="war-panel chamfer p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-2 lg:space-y-4">
+                <div className="war-panel chamfer p-2.5 lg:p-4 flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">
-                      League Simulation · {completedLeague.length} / {tournament.matches.length} Matches · Equal Play: {minPlayed === maxPlayed ? `${minPlayed}/${totalPerTeam} each` : `${minPlayed}–${maxPlayed}/${totalPerTeam}`}
+                    <p className="font-display text-[10px] lg:text-xs font-bold uppercase tracking-widest text-gold">
+                      League Sim · {completedLeague.length}/{tournament.matches.length} · Equal Play: {minPlayed === maxPlayed ? `${minPlayed}/${totalPerTeam}` : `${minPlayed}–${maxPlayed}/${totalPerTeam}`}
                     </p>
-                    <h2 className="font-display text-2xl sm:text-3xl font-extrabold uppercase text-text-primary mt-0.5">
-                      {leagueAllDone ? 'League Complete · Qualifiers Ready' : 'Simulating League (~1s per Match)'}
+                    <h2 className="font-display text-lg sm:text-xl lg:text-2xl font-extrabold uppercase text-text-primary leading-tight">
+                      {leagueAllDone ? 'League Complete · Qualifiers Ready' : 'Simulating League (~1s/Match)'}
                     </h2>
-                    <p className="text-xs text-text-muted mt-1">
-                      Every team plays exactly <strong>{totalPerTeam}</strong> matches equally. Live updating scoreboard is reserved for Qualifier &amp; Final matches.
-                    </p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-1.5">
                     {!leagueAllDone && (
                       <button
                         type="button"
@@ -1326,9 +1330,9 @@ export function RoomPage() {
                           setLeagueSimPct(100)
                           setLeagueSimLocked(true)
                         }}
-                        className="rounded-xl border border-gold bg-war px-4 py-2.5 font-display text-xs font-bold uppercase text-gold hover:bg-turf-soft"
+                        className="rounded-lg border border-gold bg-war px-2.5 py-1.5 font-display text-[10px] lg:text-xs font-bold uppercase text-gold hover:bg-turf-soft"
                       >
-                        Local Skip All (My View Only)
+                        Local Skip All
                       </button>
                     )}
                     <button
@@ -1338,170 +1342,172 @@ export function RoomPage() {
                         setLiveMatchIdx(0)
                         setShowQualifiers(true)
                       }}
-                      className="inline-flex items-center gap-2 rounded-xl bg-gold px-6 py-2.5 font-display text-sm font-extrabold uppercase text-white shadow-lg hover:bg-gold-bright disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-gold px-4 py-1.5 font-display text-[11px] lg:text-xs font-extrabold uppercase text-white shadow-lg hover:bg-gold-bright disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                      <Play className="h-4 w-4 fill-current" /> Watch Live Qualifiers ({playoffs.length}) →
+                      <Play className="h-3.5 w-3.5 fill-current" /> Watch Qualifiers ({playoffs.length}) →
                     </button>
                   </div>
                 </div>
 
-                {/* Fast 1-Second Animated Match Simulator Card */}
-                {curLeagueMatch && (
-                  <div className="war-panel chamfer p-3.5 sm:p-5 space-y-2.5 sm:space-y-3 border-2 border-gold/70 shadow-md">
-                    <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-display font-bold uppercase">
-                      <span className="text-gold">
-                        Match {leagueSimIdx + 1} / {tournament.matches.length} · Rd {Math.floor(leagueSimIdx / Math.max(1, Math.floor(tournament.standings.length / 2))) + 1}
-                      </span>
-                      <span className="text-text-muted tabular-nums">{leagueSimPct}%</span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 items-center">
-                      <div className="bg-war border border-war-border p-2.5 sm:p-3.5 chamfer-sm flex items-center justify-between gap-2">
-                        <span className={`font-display text-sm sm:text-base font-extrabold uppercase truncate ${leagueSimLocked && curLeagueMatch.winnerId === curLeagueMatch.teamAId ? 'text-gold' : 'text-text-primary'}`}>
-                          {curLeagueMatch.teamAName}
+                {/* Side-by-side 1s Clash Card + Live Table in Landscape */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 lg:gap-3.5 items-start">
+                  {curLeagueMatch && (
+                    <div className="sm:col-span-5 war-panel chamfer p-2.5 lg:p-4 space-y-2 border-2 border-gold/70 shadow-md">
+                      <div className="flex items-center justify-between gap-2 text-[10px] lg:text-xs font-display font-bold uppercase">
+                        <span className="text-gold">
+                          M{leagueSimIdx + 1}/{tournament.matches.length} · Rd {Math.floor(leagueSimIdx / Math.max(1, Math.floor(tournament.standings.length / 2))) + 1}
                         </span>
-                        <span className="font-display text-sm sm:text-base font-extrabold tabular-nums text-text-primary shrink-0">
-                          {tickScore(curLeagueMatch, curLeagueMatch.teamAId, leagueSimPct)}
-                        </span>
+                        <span className="text-text-muted tabular-nums">{leagueSimPct}%</span>
                       </div>
-                      <div className="bg-war border border-war-border p-2.5 sm:p-3.5 chamfer-sm flex items-center justify-between gap-2">
-                        <span className={`font-display text-sm sm:text-base font-extrabold uppercase truncate ${leagueSimLocked && curLeagueMatch.winnerId === curLeagueMatch.teamBId ? 'text-gold' : 'text-text-primary'}`}>
-                          {curLeagueMatch.teamBName}
-                        </span>
-                        <span className="font-display text-sm sm:text-base font-extrabold tabular-nums text-text-primary shrink-0">
-                          {tickScore(curLeagueMatch, curLeagueMatch.teamBId, leagueSimPct)}
-                        </span>
-                      </div>
-                    </div>
 
-                    <div className="relative h-3.5 bg-war rounded-full overflow-hidden border border-war-border/60">
-                      <div
-                        className="ci-clash-shine h-full transition-all duration-75"
-                        style={{ width: `${leagueSimPct}%` }}
-                      />
-                      {!leagueSimLocked && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-3 w-3 rounded-full bg-white border-2 border-text-primary shadow"
-                          style={{ left: `${Math.max(4, Math.min(96, leagueSimPct))}%` }}
+                      <div className="space-y-1.5">
+                        <div className="bg-war border border-war-border p-2 lg:p-2.5 chamfer-sm flex items-center justify-between gap-2">
+                          <span className={`font-display text-xs lg:text-sm font-extrabold uppercase truncate ${leagueSimLocked && curLeagueMatch.winnerId === curLeagueMatch.teamAId ? 'text-gold' : 'text-text-primary'}`}>
+                            {curLeagueMatch.teamAName}
+                          </span>
+                          <span className="font-display text-xs lg:text-sm font-extrabold tabular-nums text-text-primary shrink-0">
+                            {tickScore(curLeagueMatch, curLeagueMatch.teamAId, leagueSimPct)}
+                          </span>
+                        </div>
+                        <div className="bg-war border border-war-border p-2 lg:p-2.5 chamfer-sm flex items-center justify-between gap-2">
+                          <span className={`font-display text-xs lg:text-sm font-extrabold uppercase truncate ${leagueSimLocked && curLeagueMatch.winnerId === curLeagueMatch.teamBId ? 'text-gold' : 'text-text-primary'}`}>
+                            {curLeagueMatch.teamBName}
+                          </span>
+                          <span className="font-display text-xs lg:text-sm font-extrabold tabular-nums text-text-primary shrink-0">
+                            {tickScore(curLeagueMatch, curLeagueMatch.teamBId, leagueSimPct)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="relative h-3 bg-war rounded-full overflow-hidden border border-war-border/60">
+                        <div
+                          className="ci-clash-shine h-full transition-all duration-75"
+                          style={{ width: `${leagueSimPct}%` }}
                         />
-                      )}
-                    </div>
+                        {!leagueSimLocked && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-2.5 w-2.5 rounded-full bg-white border-2 border-text-primary shadow"
+                            style={{ left: `${Math.max(4, Math.min(96, leagueSimPct))}%` }}
+                          />
+                        )}
+                      </div>
 
-                    <div className="flex items-center justify-center min-h-[30px]">
-                      {leagueSimLocked ? (
-                        <span
-                          key={`won-${leagueSimIdx}`}
-                          className="ci-stamp inline-flex items-center gap-1.5 rounded-full bg-gold px-4 py-1 font-display text-xs font-extrabold uppercase tracking-wider text-white shadow"
-                        >
-                          {curLeagueMatch.winnerName} · {wonByTag(curLeagueMatch)}
-                        </span>
-                      ) : (
-                        <span className="font-display text-xs font-bold uppercase tracking-widest text-text-muted animate-pulse">
-                          Simulating Match Result…
-                        </span>
-                      )}
+                      <div className="flex items-center justify-center min-h-[26px]">
+                        {leagueSimLocked ? (
+                          <span
+                            key={`won-${leagueSimIdx}`}
+                            className="ci-stamp inline-flex items-center gap-1 rounded-full bg-gold px-3 py-0.5 font-display text-[10px] lg:text-xs font-extrabold uppercase tracking-wider text-white shadow"
+                          >
+                            {curLeagueMatch.winnerName} · {wonByTag(curLeagueMatch)}
+                          </span>
+                        ) : (
+                          <span className="font-display text-[10px] lg:text-xs font-bold uppercase tracking-widest text-text-muted animate-pulse">
+                            Simulating…
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {/* Live Equal-Play League Table (Top 4 Qualify!) */}
-                <div className="war-panel chamfer p-4 overflow-x-auto">
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="font-display text-xs font-bold uppercase tracking-widest text-text-primary">
-                      League Table (Updating Round-by-Round)
-                    </p>
-                    <span className="px-2.5 py-0.5 rounded-full bg-turf-soft border border-gold/50 text-[10px] font-display font-bold uppercase text-gold">
-                      Equal Play: {totalPerTeam} Each
-                    </span>
-                  </div>
-                  <table className="w-full text-xs sm:text-sm">
-                    <thead>
-                      <tr className="border-b border-war-border text-text-muted font-display uppercase text-[11px]">
-                        <th className="py-2 pr-3 text-left">Pos</th>
-                        <th className="py-2 pr-4 text-left">Team</th>
-                        <th className="py-2 px-2 text-center">P</th>
-                        <th className="py-2 px-2 text-center">W</th>
-                        <th className="py-2 px-2 text-center">L</th>
-                        <th className="py-2 px-2 text-center">Pts</th>
-                        <th className="py-2 pl-2 text-right">{format === 'TEST' ? 'Quotient' : 'NRR'}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {liveRows.map((r, i) => (
-                        <tr key={r.teamId} className={`border-b border-war-border/60 last:border-0 ${i < (liveRows.length >= 4 ? 4 : 2) ? 'bg-turf-soft/60' : ''}`}>
-                          <td className="py-2 pr-3 font-display font-bold">
-                            {i + 1}
-                            {i < (liveRows.length >= 4 ? 4 : 2) && <span className="ml-1 text-[10px] text-gold">Q</span>}
-                          </td>
-                          <td className="py-2 pr-4 font-display font-bold">
-                            {r.teamName} <span className="text-[10px] text-text-muted font-normal">({r.isHuman ? r.managerName : 'AI'})</span>
-                          </td>
-                          <td className="py-2 px-2 text-center tabular-nums font-semibold">{r.played}</td>
-                          <td className="py-2 px-2 text-center tabular-nums">{r.won}</td>
-                          <td className="py-2 px-2 text-center tabular-nums">{r.lost}</td>
-                          <td className="py-2 px-2 text-center font-display font-bold text-gold tabular-nums">{r.points}</td>
-                          <td className="py-2 pl-2 text-right font-display font-bold tabular-nums">{r.played > 0 ? r.nrrOrQuotient.toFixed(3) : '0.000'}</td>
+                  {/* Live Equal-Play League Table */}
+                  <div className={`${curLeagueMatch ? 'sm:col-span-7' : 'sm:col-span-12'} war-panel chamfer p-2.5 lg:p-3.5 overflow-x-auto`}>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <p className="font-display text-[10px] lg:text-xs font-bold uppercase tracking-widest text-text-primary">
+                        Live Standings
+                      </p>
+                      <span className="px-2 py-0.5 rounded-full bg-turf-soft border border-gold/50 text-[9px] font-display font-bold uppercase text-gold">
+                        Equal: {totalPerTeam} Each
+                      </span>
+                    </div>
+                    <table className="w-full text-[10px] lg:text-xs">
+                      <thead>
+                        <tr className="border-b border-war-border text-text-muted font-display uppercase text-[9px] lg:text-[10px]">
+                          <th className="py-1 pr-2 text-left">Pos</th>
+                          <th className="py-1 pr-2 text-left">Team</th>
+                          <th className="py-1 px-1 text-center">P</th>
+                          <th className="py-1 px-1 text-center">W</th>
+                          <th className="py-1 px-1 text-center">L</th>
+                          <th className="py-1 px-1 text-center">Pts</th>
+                          <th className="py-1 pl-1 text-right">{format === 'TEST' ? 'Quot' : 'NRR'}</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {liveRows.map((r, i) => (
+                          <tr key={r.teamId} className={`border-b border-war-border/60 last:border-0 ${i < (liveRows.length >= 4 ? 4 : 2) ? 'bg-turf-soft/60' : ''}`}>
+                            <td className="py-1 pr-2 font-display font-bold">
+                              {i + 1}
+                              {i < (liveRows.length >= 4 ? 4 : 2) && <span className="ml-0.5 text-[9px] text-gold">Q</span>}
+                            </td>
+                            <td className="py-1 pr-2 font-display font-bold truncate max-w-[140px]">
+                              {r.teamName} <span className="hidden lg:inline text-[9px] text-text-muted font-normal">({r.isHuman ? r.managerName : 'AI'})</span>
+                            </td>
+                            <td className="py-1 px-1 text-center tabular-nums font-semibold">{r.played}</td>
+                            <td className="py-1 px-1 text-center tabular-nums">{r.won}</td>
+                            <td className="py-1 px-1 text-center tabular-nums">{r.lost}</td>
+                            <td className="py-1 px-1 text-center font-display font-bold text-gold tabular-nums">{r.points}</td>
+                            <td className="py-1 pl-1 text-right font-display font-bold tabular-nums">{r.played > 0 ? r.nrrOrQuotient.toFixed(3) : '0.000'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
 
-                {/* Filter + Completed League Match Cards with Bold WON BY Tag */}
+                {/* Filter + Completed League Match Cards */}
                 {completedLeague.length > 0 && (
-                  <div className="space-y-3">
+                  <div className="space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-display text-lg font-extrabold uppercase text-text-primary">
-                        Completed Results ({visibleLeague.length})
+                      <h3 className="font-display text-sm lg:text-base font-extrabold uppercase text-text-primary">
+                        Completed ({visibleLeague.length})
                       </h3>
-                      <div className="flex gap-1.5">
+                      <div className="flex gap-1">
                         {(['ALL', 'MINE'] as const).map((f) => (
                           <button
                             key={f}
                             type="button"
                             onClick={() => setLeagueFilter(f)}
-                            className={`px-3 py-1 font-display text-[11px] font-bold uppercase chamfer-sm border ${
+                            className={`px-2.5 py-0.5 font-display text-[10px] font-bold uppercase chamfer-sm border ${
                               leagueFilter === f ? 'bg-gold text-white border-gold' : 'bg-war text-text-primary border-war-border'
                             }`}
                           >
-                            {f === 'ALL' ? 'All Matches' : 'My Matches'}
+                            {f === 'ALL' ? 'All' : 'Mine'}
                           </button>
                         ))}
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-2 lg:grid-cols-3 gap-1.5 lg:gap-2.5">
                       {visibleLeague.map((m) => {
                         const isMine = m.teamAId === myTeamId || m.teamBId === myTeamId
                         const expanded = expandedLeagueId === m.id
                         return (
                           <div
                             key={m.id}
-                            className={`war-panel chamfer-sm p-3.5 space-y-2 ${isMine ? 'border-gold' : ''}`}
+                            className={`war-panel chamfer-sm p-2 lg:p-3 space-y-1 ${isMine ? 'border-gold' : ''}`}
                           >
-                            <div className="flex items-center justify-between gap-2 text-[10px] font-display font-bold uppercase">
-                              <span className="px-2 py-0.5 rounded-full bg-gold text-white">
+                            <div className="flex items-center justify-between gap-1 text-[9px] font-display font-bold uppercase">
+                              <span className="px-1.5 py-0.5 rounded-full bg-gold text-white truncate">
                                 {wonByTag(m)}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => setExpandedLeagueId(expanded ? null : m.id)}
-                                className="text-text-muted hover:text-gold cursor-pointer"
+                                className="text-text-muted hover:text-gold cursor-pointer shrink-0"
                               >
-                                {expanded ? 'Hide Scorecard' : 'Scorecard'}
+                                {expanded ? 'Hide' : 'Card'}
                               </button>
                             </div>
-                            <div className="flex items-center justify-between gap-2 text-xs font-display font-bold">
-                              <span className={m.winnerId === m.teamAId ? 'text-gold' : 'text-text-primary'}>{m.teamAName}</span>
-                              <span className="tabular-nums text-text-primary">{teamScoreStr(m, m.teamAId)}</span>
+                            <div className="flex items-center justify-between gap-1 text-[10px] lg:text-xs font-display font-bold">
+                              <span className={`truncate ${m.winnerId === m.teamAId ? 'text-gold' : 'text-text-primary'}`}>{m.teamAName}</span>
+                              <span className="tabular-nums text-text-primary shrink-0">{teamScoreStr(m, m.teamAId)}</span>
                             </div>
-                            <div className="flex items-center justify-between gap-2 text-xs font-display font-bold">
-                              <span className={m.winnerId === m.teamBId ? 'text-gold' : 'text-text-primary'}>{m.teamBName}</span>
-                              <span className="tabular-nums text-text-primary">{teamScoreStr(m, m.teamBId)}</span>
+                            <div className="flex items-center justify-between gap-1 text-[10px] lg:text-xs font-display font-bold">
+                              <span className={`truncate ${m.winnerId === m.teamBId ? 'text-gold' : 'text-text-primary'}`}>{m.teamBName}</span>
+                              <span className="tabular-nums text-text-primary shrink-0">{teamScoreStr(m, m.teamBId)}</span>
                             </div>
-                            <p className="text-[11px] font-semibold text-text-muted border-t border-war-border/60 pt-1.5">
-                              Winner: <strong className="text-text-primary">{m.winnerName}</strong> · PoM: {m.playerOfMatch}
+                            <p className="text-[9px] lg:text-[10px] font-semibold text-text-muted border-t border-war-border/60 pt-1 truncate">
+                              PoM: {m.playerOfMatch}
                             </p>
                             {expanded && <MatchScorecard match={m} compact />}
                           </div>
@@ -1530,18 +1536,18 @@ export function RoomPage() {
           const tB = curMatch ? tournament.standings.find((s) => s.teamId === curMatch.teamBId) : undefined
 
           return (
-            <div className="space-y-6">
-              <div className="war-panel chamfer p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-2 lg:space-y-3">
+              <div className="war-panel chamfer py-1.5 px-2.5 lg:p-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">
-                    Live Playoff Broadcast · {stageLabelText(curMatch?.stageLabel)} ({liveMatchIdx + 1}/{playoffs.length})
+                  <p className="font-display text-[10px] lg:text-xs font-bold uppercase tracking-widest text-gold">
+                    Live Playoff · {stageLabelText(curMatch?.stageLabel)} ({liveMatchIdx + 1}/{playoffs.length})
                   </p>
-                  <p className="text-xs text-text-muted">
-                    Live updating scoreboard for Qualifier/Final matches only · Skip affects <strong>only your screen</strong> (never skips other players in the room).
+                  <p className="hidden lg:block text-xs text-text-muted">
+                    Skip affects <strong>only your screen</strong> (never skips other players in the room).
                   </p>
                 </div>
-                <span className="px-3 py-1 rounded-full bg-turf-soft border border-gold text-[10px] font-display font-bold uppercase text-gold">
-                  Local Skip (Your View Only)
+                <span className="px-2 py-0.5 rounded-full bg-turf-soft border border-gold text-[9px] font-display font-bold uppercase text-gold">
+                  Local Skip Only
                 </span>
               </div>
 
@@ -1593,33 +1599,33 @@ export function RoomPage() {
 
         {/* === FINAL ROUND-ROBIN TROPHY RESULTS === */}
         {stage === 'RESULTS' && tournament && (
-          <div className="space-y-8">
-            <div className="relative war-panel chamfer p-6 sm:p-8 border-gold/60 text-center space-y-2 overflow-hidden">
+          <div className="space-y-3 lg:space-y-5">
+            <div className="relative war-panel chamfer p-3 lg:p-6 border-gold/60 text-center space-y-1.5 overflow-hidden">
               <CelebrationBurst triggerKey={trophyBurst} intensity="big" className="z-10" />
-              <span className="inline-flex items-center gap-2 px-3 py-1 bg-gold text-war font-display text-xs font-bold uppercase tracking-widest chamfer-sm">
-                <Trophy className="h-4 w-4" />
-                Final Trophy · 10-Team Round-Robin Complete (14 Matches/Team · 70 Total)
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-gold text-war font-display text-[10px] lg:text-xs font-bold uppercase tracking-widest chamfer-sm">
+                <Trophy className="h-3.5 w-3.5" />
+                Final Trophy · Round-Robin Complete
               </span>
-              <h1 className="font-display text-3xl sm:text-6xl font-bold uppercase mt-2 leading-tight">
+              <h1 className="font-display text-2xl sm:text-4xl lg:text-5xl font-bold uppercase leading-tight">
                 {tournament.champion.teamName}
               </h1>
-              <p className="text-sm sm:text-base text-turf-bright font-display uppercase tracking-wider">
+              <p className="text-[11px] lg:text-sm text-turf-bright font-display uppercase tracking-wider">
                 Champion: {tournament.champion.managerName} · {tournament.champion.points} pts ({tournament.champion.won}W – {tournament.champion.lost}L)
               </p>
-              <div className="pt-3 flex flex-wrap justify-center gap-3">
-                <button type="button" onClick={() => setStage('ARRANGE')} className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-gold text-white font-display text-xs font-bold uppercase chamfer-sm">
+              <div className="pt-2 flex flex-wrap justify-center gap-2">
+                <button type="button" onClick={() => setStage('ARRANGE')} className="inline-flex items-center gap-1 px-3 py-1.5 bg-gold text-white font-display text-[11px] font-bold uppercase chamfer-sm">
                   Rearrange Order
                 </button>
-                <button type="button" onClick={() => simulateAll10RoundRobin(pickedXI)} className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-text-primary text-war font-display text-xs font-bold uppercase chamfer-sm">
+                <button type="button" onClick={() => simulateAll10RoundRobin(pickedXI)} className="inline-flex items-center gap-1 px-3 py-1.5 bg-text-primary text-war font-display text-[11px] font-bold uppercase chamfer-sm">
                   <RotateCcw className="h-3.5 w-3.5" /> Re-Play {tournament.matches.length} Matches
                 </button>
-                <button type="button" onClick={() => setStage('LOBBY')} className="px-5 py-2.5 bg-war-elevated border border-war-border text-xs font-display font-bold uppercase cursor-pointer chamfer-sm">
+                <button type="button" onClick={() => setStage('LOBBY')} className="px-3 py-1.5 bg-war-elevated border border-war-border text-[11px] font-display font-bold uppercase cursor-pointer chamfer-sm">
                   New Room
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-2 gap-2.5 lg:gap-5">
               <Mascot3D
                 name={tournament.champion.mascotName}
                 teamName={`🏆 #1 Champion · ${tournament.champion.teamName} (${tournament.champion.managerName})`}
@@ -1630,7 +1636,8 @@ export function RoomPage() {
                 winEmote={tournament.champion.winEmote}
                 loseEmote={tournament.champion.loseEmote}
                 mood="DANCE"
-                height={275}
+                height={200}
+                mobileHeight={145}
               />
               {(() => {
                 const last = tournament.standings[tournament.standings.length - 1]
@@ -1645,36 +1652,37 @@ export function RoomPage() {
                     winEmote={last.winEmote}
                     loseEmote={last.loseEmote}
                     mood="CRY"
-                    height={275}
+                    height={200}
+                    mobileHeight={145}
                   />
                 )
               })()}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[
-                { label: 'Best Batter', name: tournament.bestBatter.name, meta: `${tournament.bestBatter.runs} runs · Avg ${tournament.bestBatter.avg} (${tournament.bestBatter.teamName})` },
-                { label: 'Best Bowler', name: tournament.bestBowler.name, meta: `${tournament.bestBowler.wickets} wkts · Econ ${tournament.bestBowler.econ} (${tournament.bestBowler.teamName})` },
+                { label: 'Best Batter', name: tournament.bestBatter.name, meta: `${tournament.bestBatter.runs}r · Avg ${tournament.bestBatter.avg} (${tournament.bestBatter.teamName})` },
+                { label: 'Best Bowler', name: tournament.bestBowler.name, meta: `${tournament.bestBowler.wickets}w · E ${tournament.bestBowler.econ} (${tournament.bestBowler.teamName})` },
                 { label: 'MVP', name: tournament.mvp.name, meta: `${tournament.mvp.points} pts (${tournament.mvp.teamName})` },
-                { label: 'Best Tactician', name: tournament.bestTactician.teamName, meta: `Fit: ${tournament.bestTactician.fitScore}/100 (${tournament.bestTactician.managerName})` },
+                { label: 'Best Tactician', name: tournament.bestTactician.teamName, meta: `Fit ${tournament.bestTactician.fitScore}/100 (${tournament.bestTactician.managerName})` },
               ].map((a) => (
-                <div key={a.label} className="war-panel chamfer-sm p-4">
-                  <p className="text-[10px] font-display uppercase tracking-widest text-gold flex items-center gap-1">
-                    <Award className="h-3.5 w-3.5" /> {a.label}
+                <div key={a.label} className="war-panel chamfer-sm p-2.5 lg:p-3.5">
+                  <p className="text-[9px] lg:text-[10px] font-display uppercase tracking-widest text-gold flex items-center gap-1">
+                    <Award className="h-3 w-3" /> {a.label}
                   </p>
-                  <p className="mt-1 font-display text-base font-bold truncate">{a.name}</p>
-                  <p className="text-[11px] text-text-muted mt-0.5 truncate">{a.meta}</p>
+                  <p className="mt-0.5 font-display text-xs lg:text-sm font-bold truncate">{a.name}</p>
+                  <p className="text-[9px] lg:text-[10px] text-text-muted truncate">{a.meta}</p>
                 </div>
               ))}
             </div>
 
             {/* Qualifier & Final Summary */}
             {(tournament.playoffMatches?.length ?? 0) > 0 && (
-              <div className="war-panel chamfer p-5 space-y-3">
-                <h2 className="font-display text-lg font-extrabold uppercase text-gold">
+              <div className="war-panel chamfer p-2.5 lg:p-4 space-y-2">
+                <h2 className="font-display text-sm lg:text-base font-extrabold uppercase text-gold">
                   Qualifier &amp; Final Results
                 </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                   {tournament.playoffMatches?.map((pm) => {
                     const lbl = pm.stageLabel === 'QUALIFIER_1' ? 'Qualifier 1' : pm.stageLabel === 'ELIMINATOR' ? 'Eliminator' : pm.stageLabel === 'QUALIFIER_2' ? 'Qualifier 2' : 'Grand Final'
                     const sc = (tId: string) =>
@@ -1683,17 +1691,17 @@ export function RoomPage() {
                         .map((inn) => `${inn.runs}/${inn.wickets}${inn.declared ? 'd' : ''} (${inn.oversText})`)
                         .join(' & ') || '—'
                     return (
-                      <div key={pm.id} className={`bg-war border p-3.5 chamfer-sm space-y-1.5 ${pm.stageLabel === 'FINAL' ? 'border-gold ring-1 ring-gold/40' : 'border-war-border'}`}>
-                        <p className="text-[10px] font-display font-bold uppercase text-gold">{lbl}</p>
-                        <div className="flex justify-between text-xs font-display font-bold">
-                          <span className={pm.winnerId === pm.teamAId ? 'text-gold' : ''}>{pm.teamAName}</span>
-                          <span className="tabular-nums">{sc(pm.teamAId)}</span>
+                      <div key={pm.id} className={`bg-war border p-2 lg:p-3 chamfer-sm space-y-1 ${pm.stageLabel === 'FINAL' ? 'border-gold ring-1 ring-gold/40' : 'border-war-border'}`}>
+                        <p className="text-[9px] font-display font-bold uppercase text-gold">{lbl}</p>
+                        <div className="flex justify-between gap-1 text-[10px] lg:text-xs font-display font-bold">
+                          <span className={`truncate ${pm.winnerId === pm.teamAId ? 'text-gold' : ''}`}>{pm.teamAName}</span>
+                          <span className="tabular-nums shrink-0">{sc(pm.teamAId)}</span>
                         </div>
-                        <div className="flex justify-between text-xs font-display font-bold">
-                          <span className={pm.winnerId === pm.teamBId ? 'text-gold' : ''}>{pm.teamBName}</span>
-                          <span className="tabular-nums">{sc(pm.teamBId)}</span>
+                        <div className="flex justify-between gap-1 text-[10px] lg:text-xs font-display font-bold">
+                          <span className={`truncate ${pm.winnerId === pm.teamBId ? 'text-gold' : ''}`}>{pm.teamBName}</span>
+                          <span className="tabular-nums shrink-0">{sc(pm.teamBId)}</span>
                         </div>
-                        <p className="text-[11px] text-gold font-semibold">{pm.marginText} · PoM: {pm.playerOfMatch}</p>
+                        <p className="text-[9px] lg:text-[10px] text-gold font-semibold truncate">{pm.marginText}</p>
                       </div>
                     )
                   })}
@@ -1701,54 +1709,54 @@ export function RoomPage() {
               </div>
             )}
 
-            <div className="war-panel chamfer p-5 overflow-x-auto">
-              <h2 className="font-display text-xl font-bold uppercase mb-4">
-                Round-Robin League Table ({tournament.standings.length} Teams{fillWithAi ? '' : ' · No AI'})
+            <div className="war-panel chamfer p-2.5 lg:p-4 overflow-x-auto">
+              <h2 className="font-display text-sm lg:text-lg font-bold uppercase mb-2">
+                League Table ({tournament.standings.length} Teams{fillWithAi ? '' : ' · No AI'})
               </h2>
-              <table className="w-full text-xs sm:text-sm">
+              <table className="w-full text-[11px] lg:text-xs">
                 <thead>
-                  <tr className="border-b border-war-border text-text-muted font-display uppercase text-[11px]">
-                    <th className="py-2.5 pr-3 text-left">Pos</th>
-                    <th className="py-2.5 pr-4 text-left">IPL Franchise & Manager</th>
-                    <th className="py-2.5 px-2 text-center">P</th>
-                    <th className="py-2.5 px-2 text-center">W</th>
-                    <th className="py-2.5 px-2 text-center">L</th>
-                    <th className="py-2.5 px-2 text-center">{format === 'TEST' ? 'D' : 'NR'}</th>
-                    <th className="py-2.5 px-2 text-center">Pts</th>
-                    <th className="py-2.5 px-2 text-right">{format === 'TEST' ? 'Quotient' : 'NRR'}</th>
-                    <th className="py-2.5 pl-3 text-right">Fit</th>
+                  <tr className="border-b border-war-border text-text-muted font-display uppercase text-[9px] lg:text-[10px]">
+                    <th className="py-1.5 pr-2 text-left">Pos</th>
+                    <th className="py-1.5 pr-3 text-left">Team &amp; Manager</th>
+                    <th className="py-1.5 px-1.5 text-center">P</th>
+                    <th className="py-1.5 px-1.5 text-center">W</th>
+                    <th className="py-1.5 px-1.5 text-center">L</th>
+                    <th className="py-1.5 px-1.5 text-center">{format === 'TEST' ? 'D' : 'NR'}</th>
+                    <th className="py-1.5 px-1.5 text-center">Pts</th>
+                    <th className="py-1.5 px-1.5 text-right">{format === 'TEST' ? 'Quot' : 'NRR'}</th>
+                    <th className="py-1.5 pl-2 text-right">Fit</th>
                   </tr>
                 </thead>
                 <tbody>
                   {tournament.standings.map((r, i) => (
                     <tr key={r.teamId} className={`border-b border-war-border/60 last:border-0 ${r.isHuman ? 'bg-gold/22 ring-1 ring-inset ring-gold' : i === 0 ? 'bg-war-elevated/70' : ''}`}>
-                      <td className="py-3 pr-3 font-display font-bold">
+                      <td className="py-1.5 pr-2 font-display font-bold">
                         {i === 0 ? '🏆 1' : i + 1}
-                        {i < 4 && <span className="ml-1 text-[10px] text-gold">Q</span>}
+                        {i < 4 && <span className="ml-0.5 text-[9px] text-gold">Q</span>}
                       </td>
-                      <td className="py-3 pr-4">
-                        <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 text-[10px] font-display font-bold text-war chamfer-sm shrink-0" style={{ backgroundColor: r.primaryColor }}>
+                      <td className="py-1.5 pr-3">
+                        <div className="flex items-center gap-1.5">
+                          <span className="px-1.5 py-0 text-[9px] font-display font-bold text-war chamfer-sm shrink-0" style={{ backgroundColor: r.primaryColor }}>
                             {r.shortCode}
                           </span>
                           <div>
-                            <p className="font-display font-bold leading-tight flex items-center gap-1.5">
+                            <p className="font-display font-bold leading-tight flex items-center gap-1">
                               {r.teamName}
-                              {r.isHuman && <span className="px-1.5 py-0.5 bg-gold text-war text-[9px] uppercase rounded">Your Team</span>}
+                              {r.isHuman && <span className="px-1 py-0 bg-gold text-war text-[8px] uppercase rounded">You</span>}
                             </p>
-                            <p className="text-[10px] text-text-muted">{r.isHuman ? r.managerName : 'AI'}</p>
+                            <p className="text-[9px] text-text-muted">{r.isHuman ? r.managerName : 'AI'}</p>
                           </div>
                         </div>
                       </td>
-                      <td className="py-3 px-2 text-center tabular-nums">{r.played}</td>
-                      <td className="py-3 px-2 text-center tabular-nums text-turf-bright font-semibold">{r.won}</td>
-                      <td className="py-3 px-2 text-center tabular-nums text-cherry">{r.lost}</td>
-                      <td className="py-3 px-2 text-center tabular-nums">{r.tiedOrDrawn}</td>
-                      <td className="py-3 px-2 text-center font-display font-bold text-gold tabular-nums">{r.points}</td>
-                      <td className={`py-3 px-2 text-right font-display font-bold tabular-nums ${r.nrrOrQuotient >= 0 ? 'text-gold' : 'text-text-muted'}`}>
+                      <td className="py-1.5 px-1.5 text-center tabular-nums">{r.played}</td>
+                      <td className="py-1.5 px-1.5 text-center tabular-nums text-turf-bright font-semibold">{r.won}</td>
+                      <td className="py-1.5 px-1.5 text-center tabular-nums text-cherry">{r.lost}</td>
+                      <td className="py-1.5 px-1.5 text-center tabular-nums">{r.tiedOrDrawn}</td>
+                      <td className="py-1.5 px-1.5 text-center font-display font-bold text-gold tabular-nums">{r.points}</td>
+                      <td className={`py-1.5 px-1.5 text-right font-display font-bold tabular-nums ${r.nrrOrQuotient >= 0 ? 'text-gold' : 'text-text-muted'}`}>
                         {r.nrrOrQuotient >= 0 && format !== 'TEST' ? `+${r.nrrOrQuotient.toFixed(3)}` : r.nrrOrQuotient.toFixed(3)}
                       </td>
-                      <td className="py-3 pl-3 text-right tabular-nums text-text-muted">{r.positionFitAvg}/100</td>
+                      <td className="py-1.5 pl-2 text-right tabular-nums text-text-muted">{r.positionFitAvg}/100</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1802,7 +1810,7 @@ export function RoomPage() {
                     compact
                   />
                 </div>
-                <WinProbChart series={inspectedMatch.winProbSeries} teamBName={inspectedTeamB.teamName} />
+                <WinProbChart series={inspectedMatch.winProbSeries} teamBName={inspectedTeamB.name} />
               </div>
             )}
 
