@@ -317,106 +317,118 @@ export function DualPage() {
   const p1Mood: MascotMood = !matchResult ? 'IDLE' : isDraw ? 'DRAW' : p1Won ? 'DANCE' : 'CRY'
   const p2Mood: MascotMood = !matchResult ? 'IDLE' : isDraw ? 'DRAW' : p1Won ? 'CRY' : 'DANCE'
 
+  const isMatchView = stage === 'SIMULATING'
   return (
-    <main id="main" className="min-h-dvh bg-transparent py-3 sm:py-8 px-2.5 sm:px-6">
-      <div className="mx-auto max-w-7xl space-y-4 sm:space-y-6">
+    <main
+      id="main"
+      className={
+        isMatchView
+          ? 'min-h-dvh bg-transparent py-1 lg:py-3 px-1.5 sm:px-3 lg:px-4'
+          : 'min-h-dvh bg-transparent py-2 lg:py-6 px-2 sm:px-4 lg:px-6'
+      }
+    >
+      <div className={`mx-auto max-w-7xl ${isMatchView ? 'space-y-1.5 lg:space-y-3' : 'space-y-2.5 lg:space-y-5'}`}>
         {/* === LOBBY (STRICTLY 2 PLAYERS · INVITE LINK · FULL MATCH ONLY) === */}
         {stage === 'LOBBY' && (
-          <div className="space-y-3.5 sm:space-y-5">
-            <div className="war-panel chamfer p-3.5 sm:p-6 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
-              <div>
-                <p className="font-display text-[11px] sm:text-xs font-bold uppercase tracking-widest text-gold flex items-center gap-1.5">
-                  <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Dual Mode · 2 Players · Full Match
+          <div className="space-y-2 lg:space-y-3.5">
+            <div className="war-panel chamfer p-2.5 lg:p-4 flex flex-wrap items-center justify-between gap-2 lg:gap-3">
+              <div className="min-w-0">
+                <p className="font-display text-[10px] lg:text-xs font-bold uppercase tracking-widest text-gold flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5" /> Dual Mode · 2 Players · Full Match
                 </p>
-                <h1 className="font-display text-2xl sm:text-4xl font-extrabold uppercase text-text-primary mt-0.5 leading-tight">
+                <h1 className="font-display text-lg sm:text-xl lg:text-3xl font-extrabold uppercase text-text-primary leading-tight">
                   Head-to-Head Invite Room
                 </h1>
-                <p className="text-xs text-text-muted mt-1">
+                <p className="hidden lg:block text-xs text-text-muted mt-0.5">
                   Share the invite link with 1 partner (or toggle Pass &amp; Play on the same device). Batting-only is disabled in Dual Mode.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-display text-[10px] font-bold uppercase border ${syncStatus === 'connected' ? 'bg-turf-soft border-gold text-gold' : 'bg-war border-war-border text-text-muted'}`}>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-display text-[9px] lg:text-[10px] font-bold uppercase border ${syncStatus === 'connected' ? 'bg-turf-soft border-gold text-gold' : 'bg-war border-war-border text-text-muted'}`}>
                   <Wifi className="h-3 w-3" /> {syncStatus === 'connected' ? 'Live' : syncStatus === 'connecting' ? 'Connecting…' : 'Local'}
                 </span>
-                <span className="px-3 py-1.5 rounded-full bg-war border border-gold font-display text-xs font-bold uppercase text-gold">
-                  Code: {roomCode}
+                <span className="px-2.5 py-0.5 rounded-full bg-war border border-gold font-display text-[10px] lg:text-xs font-bold uppercase text-gold">
+                  {roomCode}
                 </span>
                 <button
                   type="button"
                   onClick={copyInviteLink}
-                  className="ci-cta-glow inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gold text-white font-display text-xs font-bold uppercase hover:bg-gold-bright"
+                  className="ci-cta-glow inline-flex items-center gap-1 px-2.5 py-1.5 lg:px-3.5 lg:py-2 rounded-lg bg-gold text-white font-display text-[10px] lg:text-xs font-bold uppercase hover:bg-gold-bright"
                 >
-                  {copied ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
-                  {copied ? 'Link Copied!' : 'Copy Partner Link'}
+                  {copied ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
+                  {copied ? 'Copied!' : 'Copy Link'}
                 </button>
                 <button
                   type="button"
                   onClick={shareInviteLink}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-war-elevated border border-gold text-gold font-display text-xs font-bold uppercase"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 lg:px-3 lg:py-2 rounded-lg bg-war-elevated border border-gold text-gold font-display text-[10px] lg:text-xs font-bold uppercase"
                 >
                   <Share2 className="h-3.5 w-3.5" /> Share
                 </button>
               </div>
             </div>
 
-            {/* Invite URL & Partner Status */}
-            <div className="war-panel chamfer-sm p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex-1 min-w-[220px]">
-                <p className="text-[10px] font-display font-bold uppercase text-text-muted mb-1">Partner Invite Link (Max 2 Players)</p>
-                <div className="flex items-center gap-2">
-                  <input
-                    readOnly
-                    value={inviteUrl}
-                    className="flex-1 bg-war border border-war-border px-3 py-2 text-xs text-text-primary font-mono rounded-lg"
-                  />
-                  <button
-                    type="button"
-                    onClick={copyInviteLink}
-                    aria-label="Copy link"
-                    className="p-2 bg-war-elevated border border-war-border rounded-lg hover:border-gold"
-                  >
-                    {copied ? <Check className="h-4 w-4 text-gold" /> : <Copy className="h-4 w-4" />}
-                  </button>
-                </div>
+            {/* Slim Invite URL & Partner Status */}
+            <div className="war-panel chamfer-sm py-1.5 px-2.5 lg:p-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex-1 min-w-[180px] flex items-center gap-1.5">
+                <Link2 className="h-3.5 w-3.5 text-gold shrink-0" />
+                <input
+                  readOnly
+                  value={inviteUrl}
+                  aria-label="Partner invite link"
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="flex-1 min-w-0 bg-war border border-war-border px-2.5 py-1 text-[10px] lg:text-xs text-text-primary font-mono rounded"
+                />
+                <button
+                  type="button"
+                  onClick={copyInviteLink}
+                  aria-label="Copy link"
+                  className="p-1.5 bg-war-elevated border border-war-border rounded hover:border-gold shrink-0"
+                >
+                  {copied ? <Check className="h-3.5 w-3.5 text-gold" /> : <Copy className="h-3.5 w-3.5" />}
+                </button>
               </div>
-              <div className="flex items-center gap-2">
-                <span className={`px-3 py-1.5 rounded-full font-display text-[11px] font-bold uppercase border ${partnerConnected || passAndPlay ? 'bg-turf-soft border-gold text-gold' : 'bg-war border-war-border text-text-muted'}`}>
-                  {partnerConnected ? '2/2 Connected' : passAndPlay ? '2/2 Pass & Play' : '1/2 Waiting…'}
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className={`px-2.5 py-1 rounded-full font-display text-[10px] font-bold uppercase border ${partnerConnected || passAndPlay ? 'bg-turf-soft border-gold text-gold' : 'bg-war border-war-border text-text-muted'}`}>
+                  {partnerConnected ? '2/2 Live' : passAndPlay ? '2/2 Pass & Play' : '1/2 Waiting'}
                 </span>
                 <button
                   type="button"
                   onClick={() => setPassAndPlay((v) => !v)}
-                  className="px-3 py-1.5 rounded-full bg-war-elevated border border-war-border font-display text-[11px] font-bold uppercase hover:border-gold"
+                  className="px-2.5 py-1 rounded-full bg-war-elevated border border-war-border font-display text-[10px] font-bold uppercase hover:border-gold"
                 >
-                  {passAndPlay ? 'Same Device ON' : 'Use Pass & Play'}
+                  {passAndPlay ? 'Same Device ON' : 'Pass & Play'}
                 </button>
               </div>
             </div>
 
-            {/* 2 Player Seats */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Compact Horizontal 2-Column Player Seats */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 lg:gap-3.5">
               {([
                 { num: 1, title: 'Player 1 (Host)', name: p1Name, setName: setP1Name, teamId: p1TeamId, setTeamId: setP1TeamId },
                 { num: 2, title: 'Player 2 (Partner)', name: p2Name, setName: setP2Name, teamId: p2TeamId, setTeamId: setP2TeamId },
               ] as const).map((seat) => (
-                <div key={seat.num} className="war-panel chamfer p-5 space-y-3">
-                  <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">{seat.title}</p>
-                  <input
-                    type="text"
-                    value={seat.name}
-                    onChange={(e) => seat.setName(e.target.value)}
-                    placeholder={seat.num === 1 ? 'Host name…' : 'Partner name…'}
-                    className="w-full bg-war border border-war-border px-3.5 py-2.5 text-sm text-text-primary rounded-lg"
-                  />
+                <div key={seat.num} className="war-panel chamfer p-2.5 lg:p-4 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <p className="font-display text-[10px] lg:text-xs font-bold uppercase tracking-widest text-gold shrink-0">
+                      {seat.title}
+                    </p>
+                    <input
+                      type="text"
+                      value={seat.name}
+                      onChange={(e) => seat.setName(e.target.value)}
+                      placeholder={seat.num === 1 ? 'Host name…' : 'Partner name…'}
+                      className="flex-1 min-w-0 bg-war border border-war-border px-2.5 py-1 lg:py-2 text-xs lg:text-sm text-text-primary rounded-md"
+                    />
+                  </div>
                   {format === 'IPL' && (
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex items-center gap-1 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap">
                       {ALL_IPL_TEAMS.slice(0, 10).map((t) => (
                         <button
                           key={t.id}
                           type="button"
                           onClick={() => seat.setTeamId(t.id)}
-                          className={`px-2.5 py-1 rounded-md text-[11px] font-display font-bold uppercase text-white border ${
+                          className={`shrink-0 px-2 py-0.5 lg:py-1 rounded text-[9px] lg:text-[10px] font-display font-bold uppercase text-white border ${
                             seat.teamId === t.id ? 'ring-2 ring-gold scale-105 border-gold' : 'opacity-75 hover:opacity-100 border-transparent'
                           }`}
                           style={{ backgroundColor: t.primaryColor }}
@@ -430,17 +442,17 @@ export function DualPage() {
               ))}
             </div>
 
-            {/* Format, Score Basis, Stadium (Full Match Locked!) */}
-            <div className="war-panel chamfer p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="space-y-1.5">
-                <p className="font-display text-[11px] font-bold uppercase text-gold">Format (Any Format Allowed)</p>
-                <div className="grid grid-cols-4 gap-1.5">
+            {/* Compact Settings Row (Format, Score Basis, Stadium) */}
+            <div className="war-panel chamfer p-2.5 lg:p-4 grid grid-cols-1 sm:grid-cols-3 gap-2 lg:gap-3.5 items-end">
+              <div className="space-y-1">
+                <p className="font-display text-[10px] font-bold uppercase text-gold">Format</p>
+                <div className="grid grid-cols-4 gap-1">
                   {FORMATS.map((f) => (
                     <button
                       key={f}
                       type="button"
                       onClick={() => setFormat(f)}
-                      className={`py-2 font-display text-xs font-bold uppercase chamfer-sm border ${
+                      className={`py-1.5 font-display text-[10px] lg:text-xs font-bold uppercase chamfer-sm border ${
                         format === f ? 'bg-gold text-white border-gold' : 'bg-war text-text-primary border-war-border'
                       }`}
                     >
@@ -449,15 +461,15 @@ export function DualPage() {
                   ))}
                 </div>
               </div>
-              <div className="space-y-1.5">
-                <p className="font-display text-[11px] font-bold uppercase text-gold">Score Basis</p>
-                <div className="grid grid-cols-2 gap-1.5">
+              <div className="space-y-1">
+                <p className="font-display text-[10px] font-bold uppercase text-gold">Score Basis</p>
+                <div className="grid grid-cols-2 gap-1">
                   {(['CURRENT_FORM', 'ALL_TIME'] as const).map((b) => (
                     <button
                       key={b}
                       type="button"
                       onClick={() => setScoreBasis(b)}
-                      className={`py-2 font-display text-xs font-bold uppercase chamfer-sm border ${
+                      className={`py-1.5 font-display text-[10px] lg:text-xs font-bold uppercase chamfer-sm border ${
                         scoreBasis === b ? 'bg-text-primary text-war border-text-primary' : 'bg-war text-text-primary border-war-border'
                       }`}
                     >
@@ -466,12 +478,12 @@ export function DualPage() {
                   ))}
                 </div>
               </div>
-              <div className="space-y-1.5">
-                <p className="font-display text-[11px] font-bold uppercase text-gold">Stadium (Full Match Only)</p>
+              <div className="space-y-1">
+                <p className="font-display text-[10px] font-bold uppercase text-gold">Stadium (Full Match)</p>
                 <select
                   value={stadiumId}
                   onChange={(e) => setStadiumId(e.target.value)}
-                  className="w-full bg-war border border-war-border px-3 py-2 text-sm text-text-primary chamfer-sm"
+                  className="w-full bg-war border border-war-border px-2.5 py-1.5 text-xs lg:text-sm text-text-primary chamfer-sm"
                 >
                   {INDIA_STADIUMS.map((s) => (
                     <option key={s.id} value={s.id}>{s.name} ({s.city})</option>
@@ -488,9 +500,9 @@ export function DualPage() {
               onChange={setSettings}
             />
 
-            <div className="flex flex-wrap justify-between items-center gap-3">
-              <p className="text-xs text-text-muted">
-                {DIFFICULTY_META[difficulty].description} · Both players draft unique squads (no duplicates across teams).
+            <div className="flex flex-wrap justify-between items-center gap-2">
+              <p className="text-[11px] lg:text-xs text-text-muted">
+                {DIFFICULTY_META[difficulty].description} · Unique squads (no duplicates).
               </p>
               <button
                 type="button"
@@ -499,34 +511,34 @@ export function DualPage() {
                   setP2XI([])
                   setStage('DRAFT_P1')
                 }}
-                className="inline-flex items-center gap-2 rounded-xl bg-gold px-7 py-3.5 font-display text-sm font-extrabold uppercase tracking-wider text-white shadow-lg hover:bg-gold-bright"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-gold px-5 py-2.5 lg:px-7 lg:py-3 font-display text-xs lg:text-sm font-extrabold uppercase tracking-wider text-white shadow-lg hover:bg-gold-bright"
               >
-                <Play className="h-4 w-4 fill-current" /> Start Dual Draft
+                <Play className="h-3.5 w-3.5 lg:h-4 lg:w-4 fill-current" /> Start Dual Draft
               </button>
             </div>
           </div>
         )}
 
-        {/* === DRAFT STAGES (P1 -> P2) USING EraDraftPicker (NO SWAP!) OR COUNTRY SCROLL === */}
+        {/* === DRAFT STAGES (P1 -> P2) USING EraDraftPicker === */}
         {(stage === 'DRAFT_P1' || stage === 'DRAFT_P2') && (
-          <div className="space-y-5">
-            <div className="war-panel chamfer-sm p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-2 lg:space-y-3">
+            <div className="war-panel chamfer-sm py-1.5 px-2.5 lg:p-3 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">
+                <p className="font-display text-[10px] lg:text-xs font-bold uppercase tracking-widest text-gold">
                   Dual Draft · {stage === 'DRAFT_P1' ? `${p1Meta.managerName} Picking` : `${p2Meta.managerName} Picking`}
                 </p>
-                <p className="text-xs text-text-muted">
+                <p className="text-[10px] lg:text-xs text-text-muted">
                   {format} · Full Match · {scoreBasis === 'CURRENT_FORM' ? 'Current Form' : 'All-Time'} · Intent: {settings.intentFrequency.replace('_', ' ')}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 {stage === 'DRAFT_P1' && p1XI.length >= 11 && (
                   <button
                     type="button"
                     onClick={() => {
                       setStage('DRAFT_P2')
                     }}
-                    className="rounded-lg bg-gold px-4 py-2 font-display text-xs font-bold uppercase text-white"
+                    className="rounded-md bg-gold px-3 py-1 font-display text-[10px] lg:text-xs font-bold uppercase text-white"
                   >
                     Hand Over to {p2Meta.managerName} →
                   </button>
@@ -535,7 +547,7 @@ export function DualPage() {
                   <button
                     type="button"
                     onClick={() => setStage('ORDER')}
-                    className="rounded-lg bg-gold px-4 py-2 font-display text-xs font-bold uppercase text-white"
+                    className="rounded-md bg-gold px-3 py-1 font-display text-[10px] lg:text-xs font-bold uppercase text-white"
                   >
                     Arrange Both XIs →
                   </button>
@@ -543,9 +555,9 @@ export function DualPage() {
                 <button
                   type="button"
                   onClick={() => setStage('LOBBY')}
-                  className="rounded-lg border border-war-border bg-war px-3 py-2 font-display text-xs font-bold uppercase text-text-muted"
+                  className="rounded-md border border-war-border bg-war px-2.5 py-1 font-display text-[10px] lg:text-xs font-bold uppercase text-text-muted"
                 >
-                  Back to Lobby
+                  Lobby
                 </button>
               </div>
             </div>
@@ -578,17 +590,17 @@ export function DualPage() {
           </div>
         )}
 
-        {/* === DRAG-ORDER BOTH XIs & SET INITIAL INTENT === */}
+        {/* === COMPACT SIDE-BY-SIDE ORDER STAGE === */}
         {stage === 'ORDER' && (
-          <div className="space-y-5">
-            <div className="war-panel chamfer p-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-2 lg:space-y-3.5">
+            <div className="war-panel chamfer p-2.5 lg:p-4 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">Final Lineup Check</p>
-                <h2 className="font-display text-2xl sm:text-3xl font-extrabold uppercase text-text-primary">
-                  Order Both Playing XIs &amp; Start Full Match
+                <p className="font-display text-[10px] lg:text-xs font-bold uppercase tracking-widest text-gold">Final Lineup Check</p>
+                <h2 className="font-display text-lg sm:text-xl lg:text-2xl font-extrabold uppercase text-text-primary leading-tight">
+                  Order Both XIs &amp; Start Full Match
                 </h2>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
                   onClick={() =>
@@ -602,27 +614,27 @@ export function DualPage() {
                       bowlPlan: orderTab === 1 ? p1BowlPlan : p2BowlPlan,
                     })
                   }
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-gold bg-war px-4 py-3 font-display text-xs font-bold uppercase text-gold hover:bg-turf-soft"
+                  className="inline-flex items-center gap-1 rounded-lg border border-gold bg-war px-2.5 py-1.5 lg:px-3.5 lg:py-2 font-display text-[10px] lg:text-xs font-bold uppercase text-gold hover:bg-turf-soft"
                 >
-                  <Download className="h-4 w-4" /> Download {orderTab === 1 ? p1Meta.shortCode : p2Meta.shortCode} PDF
+                  <Download className="h-3.5 w-3.5" /> {orderTab === 1 ? p1Meta.shortCode : p2Meta.shortCode} PDF
                 </button>
                 <button
                   type="button"
                   onClick={startFullMatch}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gold px-6 py-3 font-display text-sm font-extrabold uppercase text-white shadow-lg hover:bg-gold-bright"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-gold px-4 py-1.5 lg:px-5 lg:py-2 font-display text-[11px] lg:text-sm font-extrabold uppercase text-white shadow-lg hover:bg-gold-bright"
                 >
-                  <Play className="h-4 w-4 fill-current" /> Start Full Match
+                  <Play className="h-3.5 w-3.5 fill-current" /> Start Full Match
                 </button>
               </div>
             </div>
 
-            <div className="flex gap-2">
+            <div className="flex items-center gap-1.5">
               {([1, 2] as const).map((n) => (
                 <button
                   key={n}
                   type="button"
                   onClick={() => setOrderTab(n)}
-                  className={`px-4 py-2 rounded-lg font-display text-xs font-bold uppercase border ${
+                  className={`px-3 py-1 rounded-md font-display text-[10px] lg:text-xs font-bold uppercase border ${
                     orderTab === n ? 'bg-text-primary text-war border-text-primary' : 'bg-war border-war-border text-text-primary'
                   }`}
                 >
@@ -635,14 +647,14 @@ export function DualPage() {
                   if (orderTab === 1) setP1XI((prev) => autoOrderPlayingXI(prev, format))
                   else setP2XI((prev) => autoOrderPlayingXI(prev, format))
                 }}
-                className="ml-auto px-4 py-2 rounded-lg border border-gold text-gold font-display text-xs font-bold uppercase hover:bg-turf-soft"
+                className="ml-auto px-3 py-1 rounded-md border border-gold text-gold font-display text-[10px] lg:text-xs font-bold uppercase hover:bg-turf-soft"
               >
-                Auto-slot Best Order
+                Auto-slot Best
               </button>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              <div className="lg:col-span-8 space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 lg:gap-4 items-start">
+              <div className="sm:col-span-8 space-y-1">
                 {(orderTab === 1 ? p1XI : p2XI).map((p, idx) => {
                   const fit = evaluateSlotFit(p, Math.min(11, idx + 1), format)
                   return (
@@ -655,31 +667,31 @@ export function DualPage() {
                         if (dragIdx !== null) swapOrder(orderTab, dragIdx, idx)
                         setDragIdx(null)
                       }}
-                      className="war-panel chamfer-sm px-2.5 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 cursor-grab"
+                      className="war-panel chamfer-sm px-2 lg:px-3 py-1.5 lg:py-2 flex items-center justify-between gap-1.5 cursor-grab"
                     >
-                      <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
-                        <GripVertical className="hidden sm:block h-4 w-4 text-text-muted shrink-0" />
-                        <span className="font-display text-xs font-bold text-gold w-7 sm:w-8 shrink-0">#{idx + 1}</span>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <GripVertical className="hidden lg:block h-3.5 w-3.5 text-text-muted shrink-0" />
+                        <span className="font-display text-[10px] lg:text-xs font-bold text-gold w-6 shrink-0">#{idx + 1}</span>
                         <div className="min-w-0">
-                          <p className="font-display text-xs sm:text-sm font-bold uppercase text-text-primary truncate">{p.name}</p>
-                          <p className="text-[10px] sm:text-[11px] text-text-muted truncate">{p.country} · {p.role} · Best {formatPosShort(fit.range)}</p>
+                          <p className="font-display text-xs lg:text-sm font-bold uppercase text-text-primary truncate leading-tight">{p.name}</p>
+                          <p className="text-[9px] lg:text-[10px] text-text-muted truncate leading-tight">{p.country} · {p.role} · Best {formatPosShort(fit.range)}</p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button type="button" onClick={() => swapOrder(orderTab, idx, idx - 1)} disabled={idx === 0} aria-label={`Move ${p.name} up`} className="p-2 bg-war border border-war-border disabled:opacity-30 rounded"><ArrowUp className="h-4 w-4 sm:h-3.5 sm:w-3.5" /></button>
-                        <button type="button" onClick={() => swapOrder(orderTab, idx, idx + 1)} disabled={idx >= (orderTab === 1 ? p1XI : p2XI).length - 1} aria-label={`Move ${p.name} down`} className="p-2 bg-war border border-war-border disabled:opacity-30 rounded"><ArrowDown className="h-4 w-4 sm:h-3.5 sm:w-3.5" /></button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button type="button" onClick={() => swapOrder(orderTab, idx, idx - 1)} disabled={idx === 0} aria-label={`Move ${p.name} up`} className="p-1.5 bg-war border border-war-border disabled:opacity-30 rounded"><ArrowUp className="h-3.5 w-3.5" /></button>
+                        <button type="button" onClick={() => swapOrder(orderTab, idx, idx + 1)} disabled={idx >= (orderTab === 1 ? p1XI : p2XI).length - 1} aria-label={`Move ${p.name} down`} className="p-1.5 bg-war border border-war-border disabled:opacity-30 rounded"><ArrowDown className="h-3.5 w-3.5" /></button>
                       </div>
                     </div>
                   )
                 })}
               </div>
-              <div className="lg:col-span-4 war-panel chamfer p-5 space-y-4">
-                <p className="font-display text-xs font-bold uppercase text-gold">
-                  Opening Tactics ({orderTab === 1 ? p1Meta.managerName : p2Meta.managerName})
+              <div className="sm:col-span-4 war-panel chamfer p-2.5 lg:p-4 space-y-2.5 lg:space-y-3.5">
+                <p className="font-display text-[10px] lg:text-xs font-bold uppercase text-gold">
+                  Tactics ({orderTab === 1 ? p1Meta.managerName : p2Meta.managerName})
                 </p>
-                <div className="space-y-1.5">
-                  <p className="text-[10px] font-display uppercase text-text-muted">Batting Intent</p>
-                  <div className="grid grid-cols-3 gap-1.5">
+                <div className="space-y-1">
+                  <p className="text-[9px] lg:text-[10px] font-display uppercase text-text-muted">Batting Intent</p>
+                  <div className="grid grid-cols-3 gap-1">
                     {(['DEFEND', 'BALANCED', 'ATTACK'] as const).map((i) => {
                       const cur = orderTab === 1 ? p1Intent : p2Intent
                       return (
@@ -687,7 +699,7 @@ export function DualPage() {
                           key={i}
                           type="button"
                           onClick={() => (orderTab === 1 ? setP1Intent(i) : setP2Intent(i))}
-                          className={`py-2 text-[10px] font-display font-bold uppercase rounded border ${cur === i ? 'bg-gold text-white border-gold' : 'bg-war border-war-border'}`}
+                          className={`py-1.5 text-[9px] lg:text-[10px] font-display font-bold uppercase rounded border ${cur === i ? 'bg-gold text-white border-gold' : 'bg-war border-war-border'}`}
                         >
                           {i}
                         </button>
@@ -695,9 +707,9 @@ export function DualPage() {
                     })}
                   </div>
                 </div>
-                <div className="space-y-1.5">
-                  <p className="text-[10px] font-display uppercase text-text-muted">Bowling Plan</p>
-                  <div className="grid grid-cols-3 gap-1.5">
+                <div className="space-y-1">
+                  <p className="text-[9px] lg:text-[10px] font-display uppercase text-text-muted">Bowling Plan</p>
+                  <div className="grid grid-cols-3 gap-1">
                     {(['CONTAIN', 'BALANCED', 'STRIKE'] as const).map((b) => {
                       const cur = orderTab === 1 ? p1BowlPlan : p2BowlPlan
                       return (
@@ -705,7 +717,7 @@ export function DualPage() {
                           key={b}
                           type="button"
                           onClick={() => (orderTab === 1 ? setP1BowlPlan(b) : setP2BowlPlan(b))}
-                          className={`py-2 text-[10px] font-display font-bold uppercase rounded border ${cur === b ? 'bg-text-primary text-war border-text-primary' : 'bg-war border-war-border'}`}
+                          className={`py-1.5 text-[9px] lg:text-[10px] font-display font-bold uppercase rounded border ${cur === b ? 'bg-text-primary text-war border-text-primary' : 'bg-war border-war-border'}`}
                         >
                           {b}
                         </button>
@@ -713,17 +725,17 @@ export function DualPage() {
                     })}
                   </div>
                 </div>
-                <p className="text-[11px] text-text-muted">
-                  Tactical checkpoints will trigger live: <strong className="text-text-primary">{settings.intentFrequency === 'ONCE' ? 'Once (pre-match)' : settings.intentFrequency === 'EVERY_5' ? 'Every 5 overs' : 'Every 10 overs'}</strong>.
+                <p className="text-[10px] text-text-muted leading-snug">
+                  Checkpoints: <strong className="text-text-primary">{settings.intentFrequency === 'ONCE' ? 'Once' : settings.intentFrequency === 'EVERY_5' ? 'Every 5 ov' : 'Every 10 ov'}</strong>.
                 </p>
               </div>
             </div>
           </div>
         )}
 
-        {/* === LIVE FULL MATCH SIMULATION WITH INTENT CHECKPOINTS === */}
+        {/* === LIVE FULL MATCH SIMULATION (MINIMAL PADDING FOR RC COCKPIT) === */}
         {stage === 'SIMULATING' && matchResult && (
-          <div className="space-y-4">
+          <div className="space-y-1.5 lg:space-y-2.5">
             <LiveScoreboardSim
               match={matchResult}
               teamAShort={p1Meta.shortCode}
@@ -743,10 +755,10 @@ export function DualPage() {
               onComplete={() => setStage('RESULT')}
             />
             {tacticLog.length > 0 && (
-              <div className="war-panel chamfer-sm px-4 py-2.5 text-xs flex flex-wrap gap-2">
-                <span className="font-display font-bold uppercase text-gold">Tactical Adjustments:</span>
+              <div className="war-panel chamfer-sm px-2.5 py-1.5 text-[10px] lg:text-xs flex flex-wrap gap-1.5">
+                <span className="font-display font-bold uppercase text-gold">Tactics:</span>
                 {tacticLog.map((t) => (
-                  <span key={t} className="px-2 py-0.5 bg-war border border-war-border rounded">{t}</span>
+                  <span key={t} className="px-1.5 py-0.5 bg-war border border-war-border rounded">{t}</span>
                 ))}
               </div>
             )}
@@ -755,30 +767,30 @@ export function DualPage() {
 
         {/* === RESULT + 3D MASCOTS + SCORECARD + ANALYST LAB === */}
         {stage === 'RESULT' && matchResult && report && (
-          <div className="space-y-6">
-            <div className="relative war-panel chamfer p-6 text-center space-y-2 overflow-hidden">
+          <div className="space-y-3 lg:space-y-5">
+            <div className="relative war-panel chamfer p-3 lg:p-6 text-center space-y-1.5 overflow-hidden">
               <CelebrationBurst triggerKey={resultBurst} intensity="big" className="z-10" />
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-gold px-4 py-1 font-display text-xs font-bold uppercase text-white">
-                <Trophy className="h-4 w-4" /> Dual Mode Result
+              <span className="inline-flex items-center gap-1 rounded-full bg-gold px-3 py-0.5 font-display text-[10px] lg:text-xs font-bold uppercase text-white">
+                <Trophy className="h-3.5 w-3.5" /> Dual Mode Result
               </span>
-              <h1 className="font-display text-2xl sm:text-5xl font-extrabold uppercase text-text-primary leading-tight">
+              <h1 className="font-display text-xl sm:text-3xl lg:text-5xl font-extrabold uppercase text-text-primary leading-tight">
                 {matchResult.marginText}
               </h1>
-              <p className="text-xs text-text-muted">PoM: <strong className="text-gold">{matchResult.playerOfMatch}</strong></p>
-              <div className="pt-3 flex flex-wrap justify-center gap-2.5">
-                <button type="button" onClick={startFullMatch} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gold text-white font-display text-xs font-bold uppercase">
+              <p className="text-[11px] lg:text-xs text-text-muted">PoM: <strong className="text-gold">{matchResult.playerOfMatch}</strong></p>
+              <div className="pt-2 flex flex-wrap justify-center gap-2">
+                <button type="button" onClick={startFullMatch} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gold text-white font-display text-[11px] font-bold uppercase">
                   <RotateCcw className="h-3.5 w-3.5" /> Rematch
                 </button>
-                <button type="button" onClick={() => setAnalystOpen(true)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-text-primary text-war font-display text-xs font-bold uppercase">
+                <button type="button" onClick={() => setAnalystOpen(true)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-text-primary text-war font-display text-[11px] font-bold uppercase">
                   <Cpu className="h-3.5 w-3.5" /> Analyst Lab
                 </button>
-                <button type="button" onClick={() => setStage('LOBBY')} className="px-4 py-2 rounded-lg border border-war-border bg-war font-display text-xs font-bold uppercase">
+                <button type="button" onClick={() => setStage('LOBBY')} className="px-3 py-1.5 rounded-lg border border-war-border bg-war font-display text-[11px] font-bold uppercase">
                   New Dual
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-2 gap-2.5 lg:gap-5">
               <Mascot3D
                 name={p1Meta.mascotName}
                 teamName={`${p1Meta.name} (${p1Meta.managerName})`}
@@ -789,7 +801,8 @@ export function DualPage() {
                 winEmote={p1Meta.winEmote}
                 loseEmote={p1Meta.loseEmote}
                 mood={p1Mood}
-                height={265}
+                height={200}
+                mobileHeight={140}
               />
               <Mascot3D
                 name={p2Meta.mascotName}
@@ -801,7 +814,8 @@ export function DualPage() {
                 winEmote={p2Meta.winEmote}
                 loseEmote={p2Meta.loseEmote}
                 mood={p2Mood}
-                height={265}
+                height={200}
+                mobileHeight={140}
               />
             </div>
 
