@@ -298,69 +298,69 @@ export function HomePage() {
   const oppMood: MascotMood = !matchResult ? 'IDLE' : isDrawOrTie ? 'DRAW' : userWon ? 'CRY' : 'DANCE'
 
   return (
-    <main id="main" className="min-h-screen bg-transparent py-8 px-4 sm:px-6">
-      <div className="mx-auto max-w-7xl space-y-8">
+    <main id="main" className="min-h-dvh bg-transparent py-3 sm:py-8 px-2.5 sm:px-6">
+      <div className="mx-auto max-w-7xl space-y-4 sm:space-y-8">
         {/* === STAGE 1: DEDICATED /play PAGE — MATCH SETUP & MODES === */}
         {stage === 'SETUP' && (
           <>
-            <div id="setup-panel" className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-              <div className="lg:col-span-7 war-panel chamfer p-5 sm:p-6 space-y-4">
+            <div id="setup-panel" className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-6 items-center">
+              <div className="lg:col-span-7 war-panel chamfer p-3.5 sm:p-6 space-y-3 sm:space-y-4">
                 <div>
-                  <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">
+                  <p className="font-display text-[11px] sm:text-xs font-bold uppercase tracking-widest text-gold">
                     Play · Match Setup
                   </p>
-                  <h1 className="font-display text-3xl sm:text-4xl font-extrabold uppercase text-text-primary mt-0.5">
+                  <h1 className="font-display text-2xl sm:text-4xl font-extrabold uppercase text-text-primary mt-0.5 leading-tight">
                     Pick Mode, Format &amp; Stadium
                   </h1>
                 </div>
-                <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-2.5">
                   <button
                     type="button"
                     onClick={() => startRun('SOLO', false)}
-                    className="inline-flex items-center justify-center gap-2 bg-gold hover:bg-gold-bright text-white font-display font-bold text-sm uppercase tracking-wider px-5 py-3 chamfer-sm shadow-md transition-transform hover:-translate-y-0.5"
+                    className="inline-flex items-center justify-center gap-1.5 sm:gap-2 bg-gold hover:bg-gold-bright text-white font-display font-bold text-xs sm:text-sm uppercase tracking-wider px-3 py-2.5 sm:px-5 sm:py-3 chamfer-sm shadow-md transition-transform hover:-translate-y-0.5"
                   >
-                    <Play className="h-4 w-4 fill-current" />
+                    <Play className="h-3.5 w-3.5 sm:h-4 sm:w-4 fill-current" />
                     Play vs AI
                   </button>
                   <button
                     type="button"
                     onClick={() => startRun('SOLO', true)}
-                    className="inline-flex items-center justify-center gap-2 bg-text-primary hover:bg-gold text-white font-display font-bold text-sm uppercase tracking-wider px-5 py-3 chamfer-sm shadow-md transition-transform hover:-translate-y-0.5"
+                    className="inline-flex items-center justify-center gap-1.5 sm:gap-2 bg-text-primary hover:bg-gold text-white font-display font-bold text-xs sm:text-sm uppercase tracking-wider px-3 py-2.5 sm:px-5 sm:py-3 chamfer-sm shadow-md transition-transform hover:-translate-y-0.5"
                   >
-                    <Trophy className="h-4 w-4" />
+                    <Trophy className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                     Tournament
                   </button>
                   <button
                     type="button"
                     onClick={() => startRun('RANDOM', false)}
-                    className="inline-flex items-center justify-center gap-2 bg-war-elevated hover:border-gold border border-war-border text-text-primary font-display font-bold text-sm uppercase tracking-wider px-5 py-3 chamfer-sm transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 sm:gap-2 bg-war-elevated hover:border-gold border border-war-border text-text-primary font-display font-bold text-xs sm:text-sm uppercase tracking-wider px-3 py-2.5 sm:px-5 sm:py-3 chamfer-sm transition-colors"
                   >
-                    <Shuffle className="h-4 w-4 text-gold" />
-                    Random Mode
+                    <Shuffle className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-gold" />
+                    Random
                   </button>
                   <button
                     type="button"
                     onClick={() => navigate('/dual')}
-                    className="inline-flex items-center justify-center gap-2 bg-war-elevated hover:border-gold border border-gold/50 text-gold font-display font-bold text-sm uppercase tracking-wider px-5 py-3 chamfer-sm transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 sm:gap-2 bg-war-elevated hover:border-gold border border-gold/50 text-gold font-display font-bold text-xs sm:text-sm uppercase tracking-wider px-3 py-2.5 sm:px-5 sm:py-3 chamfer-sm transition-colors"
                   >
-                    <Users className="h-4 w-4" />
-                    Dual Mode (1v1)
+                    <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                    Dual (1v1)
                   </button>
                   <button
                     type="button"
                     onClick={() =>
                       navigate(`/room?format=${format}&difficulty=${difficulty}&basis=${scoreBasis}&name=${encodeURIComponent(playerName.trim() || 'Player')}`)
                     }
-                    className="inline-flex items-center justify-center gap-2 bg-war-card hover:border-gold border border-war-border text-text-primary font-display font-bold text-sm uppercase tracking-wider px-5 py-3 chamfer-sm transition-colors"
+                    className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 sm:gap-2 bg-war-card hover:border-gold border border-war-border text-text-primary font-display font-bold text-xs sm:text-sm uppercase tracking-wider px-3 py-2.5 sm:px-5 sm:py-3 chamfer-sm transition-colors"
                   >
-                    <Users className="h-4 w-4 text-gold" />
+                    <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-gold" />
                     10-Team Room
                   </button>
                 </div>
               </div>
 
               {/* Interactive 3D TN Kuthu Mascot Preview */}
-              <div className="lg:col-span-5 space-y-2.5">
+              <div className="lg:col-span-5 space-y-2">
                 <Mascot3D
                   name={userTeamMeta.mascotName}
                   teamName={`${userTeamMeta.name} · Drag to rotate`}
@@ -372,6 +372,7 @@ export function HomePage() {
                   loseEmote={userTeamMeta.loseEmote}
                   mood={previewMood}
                   height={265}
+                  mobileHeight={185}
                 />
                 <div className="flex items-center justify-center gap-2">
                   {([
@@ -399,7 +400,7 @@ export function HomePage() {
             </div>
 
             {/* Pre-Game Configuration Panel */}
-            <div className="war-panel chamfer p-5 sm:p-6 space-y-6">
+            <div className="war-panel chamfer p-3.5 sm:p-6 space-y-4 sm:space-y-6">
               {/* Name + IPL Team Picker (Current 10 + Classic 6) */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-5 pb-5 border-b border-war-border">
                 <div className="md:col-span-4">
@@ -648,13 +649,13 @@ export function HomePage() {
         {/* === STAGE 3: ARRANGE YOUR PLAYING XI === */}
         {stage === 'TACTICS' && activeConfig && (
           <div className="space-y-6">
-            <div className="war-panel chamfer p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="war-panel chamfer p-3.5 sm:p-5 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="font-display text-xs font-bold uppercase tracking-widest text-gold">
+                <p className="font-display text-[11px] sm:text-xs font-bold uppercase tracking-widest text-gold">
                   Arrange Order · {userTeamMeta.managerName} ({userTeamMeta.shortCode})
                 </p>
-                <h1 className="font-display text-3xl font-bold uppercase text-text-primary mt-0.5">
-                  Arrange Your Random-Drafted Playing XI
+                <h1 className="font-display text-xl sm:text-3xl font-bold uppercase text-text-primary mt-0.5 leading-tight">
+                  Arrange Your Playing XI
                 </h1>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -733,12 +734,12 @@ export function HomePage() {
                         setDragIdx(null)
                         setDragOverIdx(null)
                       }}
-                      className={`war-panel chamfer-sm px-4 py-3 flex items-center justify-between gap-3 cursor-grab active:cursor-grabbing transition-all ${
+                      className={`war-panel chamfer-sm px-2.5 sm:px-4 py-2 sm:py-3 flex items-center justify-between gap-2 sm:gap-3 cursor-grab active:cursor-grabbing transition-all ${
                         isBench ? 'opacity-80 border-dashed border-cyan/50' : ''
                       } ${isOver ? 'ring-2 ring-gold bg-turf-soft/40 scale-[1.01]' : ''} ${dragIdx === idx ? 'opacity-45' : ''}`}
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <GripVertical className="h-4 w-4 text-text-muted shrink-0" aria-hidden="true" />
+                      <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                        <GripVertical className="hidden sm:block h-4 w-4 text-text-muted shrink-0" aria-hidden="true" />
                         <span className={`px-1.5 h-7 min-w-7 flex items-center justify-center bg-war border font-display text-[10px] font-bold shrink-0 ${isBench ? 'border-cyan/60 text-cyan' : 'border-war-border text-gold'}`}>
                           {isBench ? (activeConfig.format === 'IPL' && idx === 11 ? 'IMP' : 'SUB') : `#${idx + 1}`}
                         </span>
@@ -763,8 +764,8 @@ export function HomePage() {
                         <span className={`px-2 py-0.5 text-[10px] font-display font-bold uppercase chamfer-sm ${fit.level === 'IDEAL' ? 'bg-turf text-war' : fit.level === 'FLEX' ? 'bg-gold/25 text-gold' : 'bg-cherry text-white'}`}>
                           {fit.level === 'OUT_OF_POS' ? 'Out of Pos' : fit.level}
                         </span>
-                        <button type="button" onClick={() => moveSlot(idx, -1)} disabled={idx === 0} className="p-1.5 bg-war border border-war-border disabled:opacity-30 cursor-pointer chamfer-sm"><ArrowUp className="h-3.5 w-3.5" /></button>
-                        <button type="button" onClick={() => moveSlot(idx, 1)} disabled={idx === pickedXI.length - 1} className="p-1.5 bg-war border border-war-border disabled:opacity-30 cursor-pointer chamfer-sm"><ArrowDown className="h-3.5 w-3.5" /></button>
+                        <button type="button" onClick={() => moveSlot(idx, -1)} disabled={idx === 0} aria-label={`Move ${p.name} up`} className="p-2 bg-war border border-war-border disabled:opacity-30 cursor-pointer chamfer-sm"><ArrowUp className="h-4 w-4 sm:h-3.5 sm:w-3.5" /></button>
+                        <button type="button" onClick={() => moveSlot(idx, 1)} disabled={idx === pickedXI.length - 1} aria-label={`Move ${p.name} down`} className="p-2 bg-war border border-war-border disabled:opacity-30 cursor-pointer chamfer-sm"><ArrowDown className="h-4 w-4 sm:h-3.5 sm:w-3.5" /></button>
                       </div>
                     </div>
                   )
@@ -885,7 +886,7 @@ export function HomePage() {
               <span className="inline-flex items-center gap-2 px-3 py-1 bg-gold text-war font-display text-xs font-bold uppercase tracking-widest chamfer-sm">
                 <Trophy className="h-4 w-4" /> Solo Tournament Trophy · 10-Team Round-Robin (70 Matches)
               </span>
-              <h1 className="font-display text-4xl sm:text-5xl font-bold uppercase mt-2">
+              <h1 className="font-display text-2xl sm:text-5xl font-bold uppercase mt-2 leading-tight">
                 {soloTournament.champion.teamName}
               </h1>
               <p className="text-sm text-turf-bright font-display uppercase">
@@ -983,7 +984,7 @@ export function HomePage() {
                 <Trophy className="h-3.5 w-3.5" />
                 {userWon ? `${userTeamMeta.managerName} Wins!` : isDrawOrTie ? 'Draw / Tie' : 'AI Wins'}
               </span>
-              <h1 className="font-display text-3xl sm:text-5xl font-bold uppercase">{matchResult.marginText}</h1>
+              <h1 className="font-display text-2xl sm:text-5xl font-bold uppercase leading-tight">{matchResult.marginText}</h1>
               <p className="text-sm text-text-muted">
                 PoM: <strong className="text-gold">{matchResult.playerOfMatch}</strong> · {activeConfig.condition.pitchName} ({activeConfig.condition.weatherName})
               </p>
