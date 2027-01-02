@@ -1297,6 +1297,7 @@ export function RoomPage() {
               if (idx >= 0) return m.marginText.slice(idx).toUpperCase()
               return m.winnerId === 'DRAW' ? 'MATCH DRAWN' : m.winnerId === 'TIE' ? 'MATCH TIED' : up
             }
+
             const tickScore = (m: RoomTournamentResult['matches'][0], tId: string, pct: number) => {
               const inns = m.innings.filter((inn) => inn.teamId === tId)
               if (inns.length === 0) return '—'
@@ -1561,6 +1562,7 @@ export function RoomPage() {
                   canSkip={true}
                   autoAdvance={false}
                   showNextButton={true}
+                  interactiveEnabled={false}
                   intentFrequency={settings.intentFrequency}
                   nextLabel={liveMatchIdx + 1 >= playoffs.length ? 'Final Trophy' : `Next: ${stageLabelText(playoffs[liveMatchIdx + 1]?.stageLabel)}`}
                   matchLabel={stageLabelText(curMatch.stageLabel)}

@@ -155,6 +155,7 @@ function simulateInnings(opts: SimInningsOpts): InningsSummary & { matchBallsAft
   let sixes = 0
   let declared = false
   const phaseRuns = { powerplay: 0, middle: 0, death: 0 }
+  const fallOfWickets: Array<{ wicket: number; score: number; batterName: string; overText: string }> = []
 
   const batMap = new Map<string, BatterLine>()
   batting.xi.forEach((p, idx) => {
@@ -347,6 +348,12 @@ function simulateInnings(opts: SimInningsOpts): InningsSummary & { matchBallsAft
       bLine.out = true
       wType = dismissals[Math.floor(rng() * dismissals.length)]
       bLine.dismissal = `${wType} b ${bowler.shortName}`
+      fallOfWickets.push({
+        wicket: wickets,
+        score: runs,
+        batterName: batter.shortName,
+        overText: oversStr(legalBalls),
+      })
       commentary = `WICKET! ${bowler.shortName} removes ${batter.shortName} (${wType})!`
       strikerIdx = Math.min(10, nextIdx)
       nextIdx += 1
@@ -443,6 +450,10 @@ function simulateInnings(opts: SimInningsOpts): InningsSummary & { matchBallsAft
   const matchBallsAfter = matchStartBall + legalBalls
   const dayEnd = isTest ? Math.min(5, Math.floor(Math.max(0, matchBallsAfter - 1) / TEST_DAY_BALLS) + 1) : undefined
 
+  const allBatLines = Array.from(batMap.values())
+  const battingCard = allBatLines.filter((b) => b.balls > 0 || b.out)
+  const didNotBat = allBatLines.filter((b) => b.balls === 0 && !b.out).map((b) => b.name)
+
   return {
     teamId: batting.meta.id,
     teamName: batting.meta.name,
@@ -458,7 +469,10 @@ function simulateInnings(opts: SimInningsOpts): InningsSummary & { matchBallsAft
     dayStart,
     dayEnd,
     phaseRuns,
-    battingCard: Array.from(batMap.values()).filter((b) => b.balls > 0 || b.out),
+    extras: 0,
+    didNotBat,
+    fallOfWickets,
+    battingCard,
     bowlingCard: Array.from(bowlMap.values()).filter((w) => w.balls > 0),
     ballLog,
     matchBallsAfter,

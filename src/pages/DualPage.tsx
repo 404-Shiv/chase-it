@@ -743,6 +743,7 @@ export function DualPage() {
               defaultSpeed={settings.defaultSpeed}
               canSkip={settings.allowSkipOwnMatch}
               showNextButton={true}
+              interactiveEnabled={false}
               autoAdvance={settings.autoAdvance}
               nextLabel="View Dual Result & Mascots"
               matchLabel={`Dual · ${p1Meta.shortCode} vs ${p2Meta.shortCode}`}
@@ -752,7 +753,10 @@ export function DualPage() {
               onTacticChange={(ni, nb, ov) => {
                 setTacticLog((prev) => [...prev, `Ov ${ov}: Intent → ${ni}, Bowling → ${nb}`])
               }}
-              onComplete={() => setStage('RESULT')}
+              onComplete={(finalMatch) => {
+                if (finalMatch) setMatchResult(finalMatch)
+                setStage('RESULT')
+              }}
             />
             {tacticLog.length > 0 && (
               <div className="war-panel chamfer-sm px-2.5 py-1.5 text-[10px] lg:text-xs flex flex-wrap gap-1.5">

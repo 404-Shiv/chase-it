@@ -256,6 +256,9 @@ export interface InningsSummary {
   dayStart?: number
   dayEnd?: number
   phaseRuns: { powerplay: number; middle: number; death: number }
+  extras?: number
+  didNotBat?: string[]
+  fallOfWickets?: Array<{ wicket: number; score: number; batterName: string; overText: string }>
   battingCard: BatterLine[]
   bowlingCard: BowlerLine[]
   ballLog: MatchBallEvent[]

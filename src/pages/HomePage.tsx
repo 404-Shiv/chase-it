@@ -813,9 +813,11 @@ export function HomePage() {
             defaultSpeed={16}
             canSkip={true}
             showNextButton={true}
+            interactiveEnabled={true}
             nextLabel="View Result & 3D Mascots"
             matchLabel="Solo Match"
-            onComplete={() => {
+            onComplete={(finalMatch) => {
+              if (finalMatch) setMatchResult(finalMatch)
               setStage('RESULT')
             }}
           />
@@ -857,6 +859,7 @@ export function HomePage() {
                   defaultSpeed={16}
                   canSkip={true}
                   showNextButton={true}
+                  interactiveEnabled={false}
                   nextLabel={soloLiveIdx + 1 >= soloTournament.matches.length ? 'Final Trophy' : 'Next Match'}
                   matchLabel={`Match ${soloLiveIdx + 1}/${soloTournament.matches.length}`}
                   onComplete={() => {

@@ -37,6 +37,19 @@ interface MatchArena2DProps {
   className?: string
   /** Optional pinned bottom overlay (e.g. TV Broadcast Scorebug) */
   overlayBottom?: ReactNode
+  /** Optional live crowd energy (0..100) driving wave/pulse feel */
+  crowdEnergy?: number
+  /** Optional live pressure (0..100) driving subtle crimson edge tension */
+  pressure?: number
+  /** Optional active batter & bowler emotional state tags */
+  batterMood?: string
+  bowlerMood?: string
+  /** Optional instant emotion/reaction pulse from user buttons or milestones */
+  emotionPulse?: { label: string; tone: 'hype' | 'tension' | 'wicket' | 'calm'; key: number } | null
+  /** Optional active batting intent indicator */
+  liveIntent?: string
+  /** Optional interactive overlay (e.g., shot-timing bar) */
+  overlayCenter?: ReactNode
 }
 
 type BallKind = 'DOT' | 'RUN' | 'FOUR' | 'SIX' | 'WICKET' | 'DECLARED'
@@ -187,6 +200,13 @@ export function MatchArena2D({
   resetKey,
   className = 'h-[245px] sm:h-[310px]',
   overlayBottom,
+  crowdEnergy = 46,
+  pressure = 34,
+  batterMood,
+  bowlerMood,
+  emotionPulse,
+  liveIntent,
+  overlayCenter,
 }: MatchArena2DProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const hasOverlayBottomRef = useRef(Boolean(overlayBottom))
@@ -249,6 +269,16 @@ export function MatchArena2D({
       setShotsVersion((v) => v + 1)
     }
   }, [resetKey])
+
+  // Trigger crowd ripple & subtle stadium shake when user taps emotion reaction buttons!
+  useEffect(() => {
+    if (!emotionPulse || emotionPulse.key <= 0) return
+    const st = animRef.current
+    st.crowdRipple = Math.max(st.crowdRipple, emotionPulse.tone === 'calm' ? 0.45 : 1.0)
+    if (emotionPulse.tone === 'hype' || emotionPulse.tone === 'wicket') {
+      st.shake = Math.max(st.shake, 0.25)
+    }
+  }, [emotionPulse])
 
   // Sync new ball event into simulation engine
   useEffect(() => {
@@ -1669,17 +1699,100 @@ export function MatchArena2D({
         className="block h-full w-full"
       />
 
-      {/* Top-Left Broadcast Matchup Tag */}
-      <div className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded bg-[#1E1916]/85 px-2.5 py-1 text-[#FAF6EE] backdrop-blur-sm border border-[#FAF6EE]/15">
-        <span className={`h-1.5 w-1.5 rounded-full ${finished ? 'bg-[#E5B24C]' : 'bg-[#C82560] animate-pulse'}`} />
-        <span className="font-display text-[10px] font-bold uppercase tracking-widest">
-          {finished ? 'FINAL' : isTest ? 'TEST' : 'LIVE'}
-        </span>
-        <span className="text-[#FAF6EE]/35">|</span>
-        <span className="font-display text-[10px] font-extrabold uppercase tracking-wider">
-          {battingShort} <span className="text-[#FAF6EE]/50 font-semibold">v</span> {bowlingShort}
-        </span>
+      {/* Subtle Live Pressure Tension Vignette (mounts intensity as game gets clutch!) */}
+      {!finished && pressure >= 62 && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 transition-opacity duration-500"
+          style={{
+            opacity: Math.min(0.65, ((pressure - 60) / 40) * 0.58),
+            boxShadow: 'inset 0 0 65px 14px rgba(200, 37, 96, 0.65)',
+          }}
+        />
+      )}
+
+      {/* Top-Left Broadcast Matchup Tag + Live Intent + Emotion Pulse */}
+      <div className="pointer-events-none absolute left-2.5 top-2.5 z-10 flex flex-col items-start gap-1">
+        <div className="flex items-center gap-1.5 rounded bg-[#1E1916]/85 px-2.5 py-1 text-[#FAF6EE] backdrop-blur-sm border border-[#FAF6EE]/15">
+          <span className={`h-1.5 w-1.5 rounded-full ${finished ? 'bg-[#E5B24C]' : 'bg-[#C82560] animate-pulse'}`} />
+          <span className="font-display text-[10px] font-bold uppercase tracking-widest">
+            {finished ? 'FINAL' : isTest ? 'TEST' : 'LIVE'}
+          </span>
+          <span className="text-[#FAF6EE]/35">|</span>
+          <span className="font-display text-[10px] font-extrabold uppercase tracking-wider">
+            {battingShort} <span className="text-[#FAF6EE]/50 font-semibold">v</span> {bowlingShort}
+          </span>
+          {liveIntent && !finished && (
+            <>
+              <span className="text-[#FAF6EE]/35">|</span>
+              <span className={`rounded px-1 py-0 text-[8.5px] font-display font-black uppercase ${
+                liveIntent === 'ATTACK' ? 'bg-[#C82560] text-[#FAF6EE]' : liveIntent === 'DEFEND' ? 'bg-[#E5B24C] text-[#1E1916]' : 'bg-[#FAF6EE]/20 text-[#FAF6EE]'
+              }`}>
+                {liveIntent === 'ATTACK' ? 'ATK' : liveIntent === 'DEFEND' ? 'DEF' : 'BAL'}
+              </span>
+            </>
+          )}
+        </div>
+
+        {/* Crisp Batter / Bowler Live Emotion Badges */}
+        {!finished && (batterMood || bowlerMood) && (
+          <div className="flex flex-wrap items-center gap-1">
+            {batterMood && batterMood !== 'CALM' && (
+              <span className={`rounded px-1.5 py-0.5 font-display text-[8.5px] font-black uppercase tracking-wider shadow border ${
+                batterMood === 'ON_FIRE' || batterMood === 'HERO'
+                  ? 'bg-[#C82560] text-[#FAF6EE] border-[#E5B24C] ci-fire-pulse'
+                  : batterMood === 'SHAKEN'
+                    ? 'bg-[#1E1916] text-[#FF93BF] border-[#C82560] ci-heartbeat'
+                    : 'bg-[#FAF6EE]/90 text-[#1E1916] border-[#1E1916]/20'
+              }`}>
+                BAT: {batterMood.replace('_', ' ')}
+              </span>
+            )}
+            {bowlerMood && bowlerMood !== 'CALM' && (
+              <span className={`rounded px-1.5 py-0.5 font-display text-[8.5px] font-black uppercase tracking-wider shadow border ${
+                bowlerMood === 'DEADLY'
+                  ? 'bg-[#C82560] text-[#FAF6EE] border-[#FAF6EE]/60 ci-fire-pulse'
+                  : bowlerMood === 'LOCKED_IN'
+                    ? 'bg-[#1E1916] text-[#E5B24C] border-[#E5B24C]/70'
+                    : 'bg-[#FCE8EF]/95 text-[#C82560] border-[#C82560]'
+              }`}>
+                BWL: {bowlerMood.replace('_', ' ')}
+              </span>
+            )}
+          </div>
+        )}
       </div>
+
+      {/* Live Crowd Hype Ribbon Pulse Banner */}
+      {emotionPulse && emotionPulse.key > 0 && !finished && (
+        <div
+          key={emotionPulse.key}
+          className="pointer-events-none absolute left-1/2 top-11 z-20 -translate-x-1/2"
+        >
+          <div className={`ci-stamp rounded-full px-3.5 py-1 font-display text-[11px] font-black uppercase tracking-[0.14em] shadow-xl border ${
+            emotionPulse.tone === 'hype'
+              ? 'bg-[#C82560] text-[#FAF6EE] border-[#E5B24C]'
+              : emotionPulse.tone === 'wicket'
+                ? 'bg-[#1E1916] text-[#FAF6EE] border-[#C82560]'
+                : emotionPulse.tone === 'tension'
+                  ? 'bg-[#1E1916] text-[#E5B24C] border-[#E5B24C]'
+                  : 'bg-[#FAF6EE]/95 text-[#1E1916] border-[#1E1916]/30'
+          }`}>
+            {emotionPulse.label}
+          </div>
+        </div>
+      )}
+
+      {/* Subtle Crowd Energy Meter Pill (shows stadium atmosphere right inside the frame!) */}
+      {!finished && crowdEnergy >= 65 && (
+        <div className="pointer-events-none absolute right-2.5 bottom-[74px] sm:bottom-[64px] z-10 hidden sm:flex items-center gap-1 rounded-full border border-[#FAF6EE]/25 bg-[#1E1916]/80 px-2 py-0.5 text-[9px] font-display font-bold uppercase text-[#E5B24C] backdrop-blur-sm">
+          <span>CROWD</span>
+          <span className="tabular-nums text-[#FAF6EE]">{crowdEnergy}%</span>
+        </div>
+      )}
+
+      {/* Optional Interactive Center/Bottom-Above-Scorebug Control Overlay (Shot Timing!) */}
+      {overlayCenter}
 
       {/* Top-Right Compact Wagon Wheel / Pitch Map Toggle */}
       <div className="absolute right-2.5 top-2.5 z-10 flex flex-col items-end gap-1.5">

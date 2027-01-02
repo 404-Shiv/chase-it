@@ -289,6 +289,26 @@ textarea {
   animation: ci-shake 0.34s ease-out;
 }
 
+@keyframes ci-heartbeat {
+  0%, 100% { transform: scale(1); }
+  18% { transform: scale(1.06); }
+  32% { transform: scale(0.99); }
+  48% { transform: scale(1.05); }
+}
+
+@keyframes ci-fire-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(200, 37, 96, 0.38); }
+  50% { box-shadow: 0 0 0 5px rgba(200, 37, 96, 0); }
+}
+
+.ci-heartbeat {
+  animation: ci-heartbeat 1.35s ease-in-out infinite;
+}
+
+.ci-fire-pulse {
+  animation: ci-fire-pulse 1.5s ease-in-out infinite;
+}
+
 .ci-cta-glow {
   animation: ci-cta-glow 2.3s ease-in-out infinite;
 }
@@ -430,7 +450,9 @@ textarea {
   .ci-countdown,
   .ci-reel-blur,
   .ci-clash-shine,
-  .ci-ball-run {
+  .ci-ball-run,
+  .ci-heartbeat,
+  .ci-fire-pulse {
     animation: none !important;
     filter: none !important;
   }
