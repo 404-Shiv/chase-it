@@ -1810,7 +1810,7 @@ export function RoomPage() {
                     compact
                   />
                 </div>
-                <WinProbChart series={inspectedMatch.winProbSeries} teamBName={inspectedTeamB.name} />
+                <WinProbChart series={inspectedMatch.winProbSeries} teamBName={inspectedTeamB.teamName} />
               </div>
             )}
 
