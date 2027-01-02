@@ -22,6 +22,7 @@ interface EraDraftPickerProps {
   onProceed?: () => void
   proceedLabel?: string
   initialEraId?: string
+  eraSequence?: string[]
   teamName?: string
   managerName?: string
   stadiumName?: string
@@ -350,11 +351,18 @@ export function EraDraftPicker({
   onProceed,
   proceedLabel = 'Arrange & Play →',
   initialEraId,
+  eraSequence,
   teamName = 'My Playing XI',
   managerName,
   stadiumName,
 }: EraDraftPickerProps) {
+  const [turnIndex, setTurnIndex] = useState(0)
   const [targetEra, setTargetEra] = useState<EraSquad>(() => {
+    const seqId = eraSequence?.[0]
+    if (seqId) {
+      const seqEra = ERA_SQUADS.find((e) => e.id === seqId)
+      if (seqEra) return seqEra
+    }
     const preset = initialEraId ? ERA_SQUADS.find((e) => e.id === initialEraId) : undefined
     return preset ?? pickNextEra(null, false)
   })
@@ -363,23 +371,48 @@ export function EraDraftPicker({
   const [roleFilter, setRoleFilter] = useState<'ALL' | PlayerRole>('ALL')
   const prevPickedLenRef = useRef<number>(pickedXI.length)
   const topRef = useRef<HTMLDivElement | null>(null)
+  const seqKeyRef = useRef<string>(eraSequence?.join(',') ?? '')
+
+  // Re-sync starting era if a shared random era sequence arrives from the host
+  useEffect(() => {
+    const nextKey = eraSequence?.join(',') ?? ''
+    if (!nextKey || nextKey === seqKeyRef.current) return
+    seqKeyRef.current = nextKey
+    const first = ERA_SQUADS.find((e) => e.id === eraSequence![0])
+    if (first && pickedXI.length === 0) {
+      setTurnIndex(0)
+      setTargetEra(first)
+      setSpinNonce((n) => n + 1)
+      setIsSpinning(true)
+    }
+  }, [eraSequence, pickedXI.length])
 
   const overseasCount = pickedXI.filter((p) => p.isOverseas).length
   const overseasLocked = overseasCap !== null && overseasCount >= overseasCap
 
-  // After EVERY pick, automatically trigger the Era Squad scrolling reel to a new random country!
+  // After EVERY pick, automatically trigger the Era Squad scrolling reel!
+  // If a shared `eraSequence` is provided (Dual / Room), both players land on the exact same random countries.
   useEffect(() => {
     const prevLen = prevPickedLenRef.current
     prevPickedLenRef.current = pickedXI.length
     if (pickedXI.length <= prevLen || pickedXI.length >= squadSize) return
 
-    const next = pickNextEra(targetEra, overseasLocked)
+    const nextIdx = turnIndex + 1
+    setTurnIndex(nextIdx)
+    let next: EraSquad | undefined
+    if (!overseasLocked && eraSequence && eraSequence.length > 0) {
+      const seqId = eraSequence[nextIdx % eraSequence.length]
+      next = ERA_SQUADS.find((e) => e.id === seqId)
+    }
+    if (!next) {
+      next = pickNextEra(targetEra, overseasLocked)
+    }
     setTargetEra(next)
     setRoleFilter('ALL')
     setSpinNonce((n) => n + 1)
     setIsSpinning(true)
     topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [pickedXI.length, squadSize, targetEra, overseasLocked])
+  }, [pickedXI.length, squadSize, targetEra, overseasLocked, eraSequence, turnIndex])
 
   const pickedIds = useMemo(() => new Set(pickedXI.map((p) => p.id)), [pickedXI])
   const creditsUsed = getCreditsUsed(pickedXI)

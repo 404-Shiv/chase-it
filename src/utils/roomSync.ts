@@ -105,9 +105,20 @@ export function createRoomSync({
   // 2. Cross-device WebRTC via PeerJS
   setStatus('connecting')
   try {
+    const peerConfig = {
+      debug: 0,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' },
+          { urls: 'stun:global.stun.twilio.com:3478' },
+        ],
+      },
+    }
     peer = isHost
-      ? new Peer(channelId, { debug: 0 })
-      : new Peer({ debug: 0 })
+      ? new Peer(channelId, peerConfig)
+      : new Peer(peerConfig)
 
     const connectGuestToHost = () => {
       if (destroyed || isHost || !peer || peer.destroyed || !peer.open) return

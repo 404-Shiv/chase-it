@@ -246,3 +246,24 @@ export const ERA_SQUADS: EraSquad[] = [
     ],
   },
 ]
+
+/**
+ * Generates a fresh random sequence of era squad IDs (avoiding back-to-back
+ * repeats of the same country) so every player in a Dual or Room shares the
+ * exact same random country/era draft simulation.
+ */
+export function generateRandomEraSequence(length = 20): string[] {
+  const result: string[] = []
+  let prevCountry: string | null = null
+  let prevId: string | null = null
+  for (let i = 0; i < length; i++) {
+    let pool = ERA_SQUADS.filter((e) => e.country !== prevCountry)
+    if (pool.length === 0) pool = ERA_SQUADS.filter((e) => e.id !== prevId)
+    if (pool.length === 0) pool = ERA_SQUADS
+    const picked = pool[Math.floor(Math.random() * pool.length)]
+    result.push(picked.id)
+    prevCountry = picked.country
+    prevId = picked.id
+  }
+  return result
+}

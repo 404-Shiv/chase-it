@@ -13,6 +13,7 @@ import {
   INDIA_STADIUMS,
   ROOM_TEAMS,
 } from '../data/indiaConditions'
+import { generateRandomEraSequence } from '../data/eraSquads'
 import type {
   AnalystReport,
   BattingIntent,
@@ -78,6 +79,13 @@ export function RoomPage() {
 
   // Free-Pick Team Seats with Ready status: Host can edit capacity, kick players, and start ONLY once ALL are Ready!
   const [isHost] = useState<boolean>(() => params.get('join') !== '1')
+  const [hasJoined, setHasJoined] = useState<boolean>(() => params.get('join') !== '1')
+  const [joinNameInput, setJoinNameInput] = useState<string>(params.get('name') || '')
+  const [joinError, setJoinError] = useState<string>('')
+  const [hostDisplayName, setHostDisplayName] = useState<string>(params.get('host') || 'Host')
+  const [eraSequence, setEraSequence] = useState<string[]>([])
+  const [submittedXIs, setSubmittedXIs] = useState<Record<string, { xi: Player[]; intent: BattingIntent; bowlPlan: BowlingPlan; teamName?: string }>>({})
+  const [xiSubmitted, setXiSubmitted] = useState<boolean>(false)
   const [clientId] = useState<string>(() => {
     if (params.get('join') !== '1') return 'host'
     const key = `chaseit-cid-${(params.get('room') || '').toUpperCase()}`
@@ -191,6 +199,10 @@ export function RoomPage() {
     stadiumId,
     settings,
     stage,
+    hasJoined,
+    eraSequence,
+    submittedXIs,
+    customTeamName,
   })
   latestRef.current = {
     seats,
@@ -205,6 +217,10 @@ export function RoomPage() {
     stadiumId,
     settings,
     stage,
+    hasJoined,
+    eraSequence,
+    submittedXIs,
+    customTeamName,
   }
 
   function sendSnapshot(overrides?: Partial<typeof latestRef.current>) {
@@ -221,6 +237,8 @@ export function RoomPage() {
       stadiumId: st.stadiumId,
       settings: st.settings,
       stage: st.stage,
+      hostName: st.humanName.trim() || 'Host',
+      eraSequence: st.eraSequence,
     })
     setSyncedMembers(st.seats.slice(0, st.roomCapacity).filter((s) => Boolean(s.playerName)).length)
   }
@@ -238,11 +256,11 @@ export function RoomPage() {
         if (msg.type === '__SYNC_READY__') {
           if (isHost) {
             sendSnapshot()
-          } else if (!kickedNotice) {
+          } else if (!kickedNotice && cur.hasJoined && cur.humanName.trim()) {
             handle.send({
               type: 'JOIN',
               clientId,
-              name: cur.humanName.trim() || 'Player',
+              name: cur.humanName.trim(),
               teamId: cur.myTeamId,
             })
           }
@@ -250,6 +268,10 @@ export function RoomPage() {
         }
 
         if (msg.type === 'STATE_SNAPSHOT' && !isHost) {
+          if (typeof msg.hostName === 'string' && msg.hostName.trim()) setHostDisplayName(msg.hostName.trim())
+          if (Array.isArray(msg.eraSequence) && msg.eraSequence.length > 0) {
+            setEraSequence(msg.eraSequence as string[])
+          }
           if (Array.isArray(msg.seats)) {
             const incomingSeats = msg.seats as RoomSeat[]
             setSeats(incomingSeats)
@@ -266,8 +288,9 @@ export function RoomPage() {
           if (typeof msg.scoreBasis === 'string') setScoreBasis(msg.scoreBasis as ScoreBasis)
           if (typeof msg.stadiumId === 'string') setStadiumId(msg.stadiumId)
           if (msg.settings && typeof msg.settings === 'object') setSettings(msg.settings as RoomGameSettings)
-          if (msg.stage === 'DRAFT' && cur.stage === 'LOBBY') {
+          if (cur.hasJoined && msg.stage === 'DRAFT' && cur.stage === 'LOBBY') {
             setPickedXI([])
+            setXiSubmitted(false)
             setTournament(null)
             setStage('DRAFT')
           }
@@ -276,15 +299,46 @@ export function RoomPage() {
         } else if (msg.type === 'ROOM_FULL' && msg.clientId === clientId && !isHost) {
           setRoomFullNotice(true)
         } else if (msg.type === 'START_DRAFT' && !isHost) {
+          if (Array.isArray(msg.eraSequence) && msg.eraSequence.length > 0) {
+            setEraSequence(msg.eraSequence as string[])
+          }
+          if (!cur.hasJoined) return
           setCountdown(3)
           window.setTimeout(() => setCountdown(2), 750)
           window.setTimeout(() => setCountdown(1), 1500)
           window.setTimeout(() => {
             setCountdown(null)
             setPickedXI([])
+            setXiSubmitted(false)
             setTournament(null)
             setStage('DRAFT')
           }, 2250)
+        } else if (msg.type === 'PLAYER_XI_SUBMIT' && isHost) {
+          const gId = String(msg.clientId || '')
+          if (!gId || !Array.isArray(msg.xi)) return
+          setSubmittedXIs((prev) => ({
+            ...prev,
+            [gId]: {
+              xi: msg.xi as Player[],
+              intent: (typeof msg.intent === 'string' ? msg.intent : 'BALANCED') as BattingIntent,
+              bowlPlan: (typeof msg.bowlPlan === 'string' ? msg.bowlPlan : 'BALANCED') as BowlingPlan,
+              teamName: typeof msg.teamName === 'string' ? msg.teamName : undefined,
+            },
+          }))
+        } else if (msg.type === 'TOURNAMENT_RESULT' && !isHost) {
+          if (msg.tournament) {
+            setTournament(msg.tournament as RoomTournamentResult)
+            if (msg.roomAnalyst) setRoomAnalyst(msg.roomAnalyst as AnalystReport)
+            if (msg.roomKeyMatch) setRoomKeyMatch(msg.roomKeyMatch as RoomTournamentResult['matches'][0])
+            setLiveMatchIdx(0)
+            setLeagueSimIdx(0)
+            setLeagueSimPct(0)
+            setLeagueSimLocked(false)
+            setShowQualifiers(false)
+            setExpandedLeagueId(null)
+            setActiveMatchIdx(0)
+            setStage('PLAYING')
+          }
         } else if (msg.type === 'JOIN' && isHost) {
           const guestId = String(msg.clientId || '')
           const guestName = String(msg.name || 'Player').slice(0, 24)
@@ -361,7 +415,7 @@ export function RoomPage() {
   // Sync name updates smoothly (debounced) for both Host & Guest
   useEffect(() => {
     const trimmed = humanName.trim()
-    if (!trimmed) return
+    if (!trimmed || (!isHost && !hasJoined)) return
     const timer = window.setTimeout(() => {
       if (isHost) {
         setSeats((prev) => {
@@ -375,7 +429,25 @@ export function RoomPage() {
     }, 350)
     return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [humanName, isHost, clientId])
+  }, [humanName, isHost, hasJoined, clientId])
+
+  function submitJoinRoom(e?: React.FormEvent) {
+    e?.preventDefault()
+    const clean = joinNameInput.trim().slice(0, 24)
+    if (!clean) {
+      setJoinError('Please enter your name to join the room.')
+      return
+    }
+    setJoinError('')
+    setHumanName(clean)
+    setHasJoined(true)
+    syncRef.current?.send({
+      type: 'JOIN',
+      clientId,
+      name: clean,
+      teamId: myTeamId,
+    })
+  }
 
   // Trigger big celebration confetti when landing on final trophy results!
   useEffect(() => {
@@ -517,9 +589,13 @@ export function RoomPage() {
 
   function startRoomDraft() {
     if (!allReadyToStart) return
+    const freshSeq = generateRandomEraSequence(Math.max(squadSize + 8, 20))
+    setEraSequence(freshSeq)
+    setSubmittedXIs({})
+    setXiSubmitted(false)
     setSeats((prev) => prev.map((s, i) => (i === 0 ? { ...s, playerName: humanName.trim() || 'Player' } : s)))
-    setParams({ room: roomCode, format, difficulty, basis: scoreBasis, stadium: stadiumId, cap: String(roomCapacity), ai: fillWithAi ? '1' : '0', name: humanName.trim() || 'Player' })
-    syncRef.current?.send({ type: 'START_DRAFT' })
+    setParams({ room: roomCode, format, difficulty, basis: scoreBasis, stadium: stadiumId, cap: String(roomCapacity), ai: fillWithAi ? '1' : '0', host: humanName.trim() || 'Host' })
+    syncRef.current?.send({ type: 'START_DRAFT', eraSequence: freshSeq })
     setCountdown(3)
     window.setTimeout(() => setCountdown(2), 750)
     window.setTimeout(() => setCountdown(1), 1500)
@@ -528,12 +604,25 @@ export function RoomPage() {
       setPickedXI([])
       setTournament(null)
       setStage('DRAFT')
-      sendSnapshot({ stage: 'DRAFT' })
+      sendSnapshot({ stage: 'DRAFT', eraSequence: freshSeq })
     }, 2250)
   }
 
   function simulateAll10RoundRobin(userXI: Player[]) {
     if (roomRoster.length < 2) return
+    if (!isHost) {
+      // Guests submit their real drafted XI to the Host so every player plays with their actual squad!
+      syncRef.current?.send({
+        type: 'PLAYER_XI_SUBMIT',
+        clientId,
+        xi: userXI.slice(0, squadSize),
+        intent,
+        bowlPlan,
+        teamName: customTeamName.trim() || undefined,
+      })
+      setXiSubmitted(true)
+      return
+    }
     const config: GameConfig = {
       mode: 'ROOM',
       format,
@@ -544,11 +633,28 @@ export function RoomPage() {
       settings,
     }
     const orderedUser = userXI.slice(0, 11)
-    // Exclude ALL already-drafted players (human XI + every previous AI team!) so zero players duplicate!
     const takenIds = new Set(orderedUser.map((p) => p.id))
+    const chosenSeats = fillWithAi ? activeSeats : joinedHumanSeats
+    // Pre-reserve all submitted guest players so AI teams never duplicate human picks
+    for (const seat of chosenSeats) {
+      const sub = seat.clientId ? submittedXIs[seat.clientId] : undefined
+      if (sub) {
+        for (const pl of sub.xi.slice(0, 11)) takenIds.add(pl.id)
+      }
+    }
     const teams: TeamSetup[] = roomRoster.map((meta, idx) => {
       if (idx === 0) {
         return { meta, xi: orderedUser, intent, bowlPlan }
+      }
+      const seat = chosenSeats[idx]
+      const submitted = seat?.clientId ? submittedXIs[seat.clientId] : undefined
+      if (submitted && submitted.xi.length >= 11) {
+        return {
+          meta: submitted.teamName && format !== 'IPL' ? { ...meta, name: submitted.teamName } : meta,
+          xi: submitted.xi.slice(0, 11),
+          intent: submitted.intent,
+          bowlPlan: submitted.bowlPlan,
+        }
       }
       const aiXI = buildAiPlayingXI(scoreBasis, format, difficulty, condition, `${roomCode}-t-${idx}`, takenIds)
       for (const pl of aiXI) takenIds.add(pl.id)
@@ -575,9 +681,17 @@ export function RoomPage() {
           (m.teamAId === userTeam.meta.id && m.teamBId === oppTeam.meta.id) ||
           (m.teamBId === userTeam.meta.id && m.teamAId === oppTeam.meta.id),
       ) ?? result.matches[0]
+    const builtAnalyst = buildAnalystReport(userTeam, oppTeam, keyMatch, config)
     setRoomKeyMatch(keyMatch)
-    setRoomAnalyst(buildAnalystReport(userTeam, oppTeam, keyMatch, config))
+    setRoomAnalyst(builtAnalyst)
     setStage('PLAYING')
+    // Broadcast exact same tournament to all joined devices!
+    syncRef.current?.send({
+      type: 'TOURNAMENT_RESULT',
+      tournament: result,
+      roomKeyMatch: keyMatch,
+      roomAnalyst: builtAnalyst,
+    })
   }
 
   function pickPlayer(p: Player) {
@@ -607,9 +721,10 @@ export function RoomPage() {
       stadium: stadiumId,
       cap: String(roomCapacity),
       ai: fillWithAi ? '1' : '0',
+      host: humanName.trim() || 'Host',
     })
     return `${window.location.origin}/room?${q.toString()}`
-  }, [roomCode, format, difficulty, scoreBasis, stadiumId, roomCapacity, fillWithAi])
+  }, [roomCode, format, difficulty, scoreBasis, stadiumId, roomCapacity, fillWithAi, humanName])
 
   async function copyLink() {
     await copyTextSafe(inviteUrl)
@@ -671,6 +786,61 @@ export function RoomPage() {
   const inspectedTeamB = inspectedMatch ? tournament?.standings.find((s) => s.teamId === inspectedMatch.teamBId) : undefined
 
   const isCockpitStage = stage === 'PLAYING' || stage === 'DRAFT'
+
+  // === CLEAN NAME-ENTRY JOIN GATE FOR SHARED ROOM LINKS ===
+  if (!isHost && !hasJoined) {
+    return (
+      <main id="main" className="min-h-dvh bg-transparent py-8 px-4 flex items-center justify-center">
+        <form onSubmit={submitJoinRoom} className="war-panel chamfer p-5 sm:p-7 max-w-md w-full space-y-4">
+          <div className="text-center space-y-1">
+            <span className="inline-flex items-center gap-1 rounded-full bg-gold px-3 py-0.5 font-display text-[10px] font-bold uppercase tracking-wider text-white">
+              <Users className="h-3.5 w-3.5" /> Room Invite · {roomCode}
+            </span>
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold uppercase text-text-primary">
+              Join {hostDisplayName}&apos;s Room
+            </h1>
+            <p className="text-xs text-text-muted">
+              {format} · {scoreBasis === 'CURRENT_FORM' ? 'Current Form' : 'All-Time'} · Up to {roomCapacity} players · Same random country reel for all
+            </p>
+          </div>
+
+          <div className="flex justify-center">
+            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-display text-[10px] font-bold uppercase border ${syncStatus === 'connected' ? 'bg-turf-soft border-gold text-gold' : 'bg-war border-war-border text-text-muted'}`}>
+              <Wifi className="h-3 w-3" /> {syncStatus === 'connected' ? 'Connected to Room' : syncStatus === 'connecting' ? 'Connecting to Room…' : 'Local / Retrying'}
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="room-join-name" className="block font-display text-[11px] font-bold uppercase tracking-widest text-gold">
+              Enter Your Name
+            </label>
+            <input
+              id="room-join-name"
+              type="text"
+              autoFocus
+              maxLength={24}
+              value={joinNameInput}
+              onChange={(e) => {
+                setJoinNameInput(e.target.value)
+                if (joinError) setJoinError('')
+              }}
+              placeholder="e.g. Virat"
+              className="w-full bg-war border border-war-border focus:border-gold outline-none px-3.5 py-2.5 text-sm text-text-primary rounded-md"
+            />
+            {joinError && <p className="text-[11px] font-semibold text-gold">{joinError}</p>}
+          </div>
+
+          <button
+            type="submit"
+            className="w-full ci-cta-glow inline-flex items-center justify-center gap-1.5 rounded-lg bg-gold py-2.5 font-display text-sm font-extrabold uppercase tracking-wider text-white hover:bg-gold-bright cursor-pointer"
+          >
+            <Play className="h-4 w-4 fill-current" /> Join Room
+          </button>
+        </form>
+      </main>
+    )
+  }
+
   return (
     <main
       id="main"
@@ -1064,7 +1234,7 @@ export function RoomPage() {
           <div className="space-y-2 lg:space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <p className="font-display text-[10px] lg:text-xs font-bold uppercase tracking-widest text-gold">
-                Room {roomCode} · {roomRoster[0].managerName} ({roomRoster[0].shortCode}) · {format} · Intent: {settings.intentFrequency.replace('_', ' ')}
+                Room {roomCode} · {humanName.trim() || roomRoster[0]?.managerName || 'Player'} · {format} · Same random country reel for all · Intent: {settings.intentFrequency.replace('_', ' ')}
               </p>
               <button type="button" onClick={quickAutoDraftAndSimulate} className="px-2.5 py-1 bg-gold text-white font-display text-[10px] font-bold uppercase chamfer-sm">
                 Auto-Finish &amp; Arrange →
@@ -1077,6 +1247,7 @@ export function RoomPage() {
               overseasCap={overseasCap}
               pickedXI={pickedXI}
               enforceCreditCap={settings.enforceCreditCap}
+              eraSequence={eraSequence}
               onPickPlayer={pickPlayer}
               onRemovePlayer={removePlayer}
               onOpenRecords={(p) => setPopupPlayer(p)}
@@ -1129,13 +1300,45 @@ export function RoomPage() {
                 </button>
                 <button
                   type="button"
+                  disabled={!isHost && xiSubmitted}
                   onClick={() => simulateAll10RoundRobin(pickedXI)}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 lg:px-5 lg:py-2 bg-gold hover:bg-gold-bright text-white font-display text-[11px] lg:text-xs font-bold uppercase chamfer-sm shadow-lg"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 lg:px-5 lg:py-2 bg-gold hover:bg-gold-bright text-white font-display text-[11px] lg:text-xs font-bold uppercase chamfer-sm shadow-lg disabled:opacity-60 cursor-pointer"
                 >
-                  <Play className="h-3.5 w-3.5 fill-current" /> Start Tournament
+                  {isHost ? (
+                    <>
+                      <Play className="h-3.5 w-3.5 fill-current" /> Start Tournament
+                    </>
+                  ) : xiSubmitted ? (
+                    <>
+                      <CheckCircle2 className="h-3.5 w-3.5" /> XI Sent · Waiting for Host…
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Lock XI &amp; Submit
+                    </>
+                  )}
                 </button>
               </div>
             </div>
+
+            {isHost && joinedHumanSeats.some((s) => !s.isHost && s.clientId && !s.clientId.startsWith('local-')) && (
+              <div className="war-panel chamfer-sm px-3 py-2 flex flex-wrap items-center gap-2 text-[11px]">
+                <span className="font-display font-bold uppercase text-gold">Remote Players XIs:</span>
+                {joinedHumanSeats
+                  .filter((s) => !s.isHost && s.clientId && !s.clientId.startsWith('local-'))
+                  .map((s) => {
+                    const ready = Boolean(s.clientId && submittedXIs[s.clientId])
+                    return (
+                      <span
+                        key={s.clientId}
+                        className={`px-2 py-0.5 rounded-full font-display text-[10px] font-bold uppercase border ${ready ? 'bg-turf-soft border-gold text-gold' : 'bg-war border-war-border text-text-muted'}`}
+                      >
+                        {s.playerName}: {ready ? '✓ XI Ready' : 'Drafting…'}
+                      </span>
+                    )
+                  })}
+              </div>
+            )}
 
             {getXIWarnings(pickedXI, format).length > 0 && (
               <div className="bg-turf-soft border border-gold/60 p-2.5 chamfer-sm space-y-0.5 text-[11px]">
